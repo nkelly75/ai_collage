@@ -183,3 +183,41 @@ Implementation examples: `_bounds_error` in
 `Conversation._feedback` and the shared `Conversation._request_stage` loop in
 [conversation handling](ai_collage/agent/conversation.py) pass it into bounded
 correction attempts.
+
+## 5. Use bounded autonomous proofs to reduce uncertainty
+
+Small, explicitly approved risks and heavy autopilot use can establish whether
+an unfamiliar integration is workable before involving real application data.
+Keep the experiment isolated, with spending/request limits and clear stop
+conditions. Disposable code is acceptable; the useful output is a reproducible
+working example, clear technical understanding and honest limitations, not a
+production framework to copy wholesale.
+
+For example, 020a established secretless authentication and a successful
+60-second Functions response through Front Door using synthetic fixtures.
+Carry its configuration knowledge into simpler application deployment tooling;
+do not carry its evidence-management machinery by default.
+See the [accepted proof results](planning/020a_results.md#gate-3-closeout-user-accepted-successful-proof)
+and [technical handoff](auth-deploy.md#020a-findings-to-carry-into-implementation).
+
+## 6. Prefer standard tools and actionable diagnostics
+
+Start with supported tools rather than recreating their internal adapters.
+Protect credentials while retaining useful, bounded error information: blanket
+output suppression can conceal an ordinary configuration mistake. After a
+deployment command fails, inspect the service's actual state before repeating
+an operation that may already have succeeded.
+
+In 020a, the official SWA CLI exposed a working-directory mistake; later,
+Functions deployment records confirmed a successful deployment despite the
+publisher's failure exit code. See the [deployment findings](planning/020a_results.md#deployment-findings-and-corrections)
+and [repair reconciliation](planning/020a_results.md#remaining-browser-acceptance).
+
+## 7. Make human verification easy before starting its clock
+
+Prepare the browser path before sign-in and group actions within short sessions.
+The proof's grouped check buttons and local cross-origin form worked better
+than cryptic console instructions or manual DevTools header editing under time
+pressure. State expected outcomes, collect results afterward, and repeat only
+the failed slice. See the [browser results](planning/020a_results.md#latest-gate-3-browser-results-2026-11-30)
+for examples and limitations.

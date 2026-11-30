@@ -32,6 +32,10 @@ Preserve the [blueprint](001-project-blueprint.md) direction and current
 - [auth-deploy.md](../auth-deploy.md) is the living design: selected direction,
   tentative choices, trust boundaries, alternatives and open questions. Mark
   proposed, proof-verified and application-implemented behavior separately.
+  Its [020a technical handoff](../auth-deploy.md#020a-findings-to-carry-into-implementation)
+  captures reusable configuration and tooling knowledge without repeating evidence.
+  Subsequent integration/deployment briefs should use it as their baseline,
+  retaining thin standard deployment tooling rather than the proof framework.
 - This parent tracker holds outcomes, stage boundaries, approval and status.
 - Granular briefs specify executable scope and acceptance criteria; their
   separate results records hold evidence, limitations and accounting.
@@ -46,19 +50,59 @@ separately approved stages. Technical choices and exclusions are maintained in
 [auth-deploy.md](../auth-deploy.md), not repeated here. Hosting/authentication
 feasibility must be established before real application integration.
 
+## Agreed application delivery strategy
+
+Use **one intended application environment**, with **`ai-collage-prod`** as
+the agreed target RG name. Initial functional testing can happen there; no
+additional hosted dev/test environment is required. This is delivery direction,
+not authority to provision it now. The next brief should specify exact resource
+names/parameters and use the [technical handoff](../auth-deploy.md#020a-findings-to-carry-into-implementation)
+and [data lifecycle](../auth-deploy.md#application-environment-and-data-lifecycle)
+rather than re-creating proof infrastructure or evidence machinery.
+
+Reuse the **same established non-admin guest account** from 020a. Establish the
+main-account real workflow first, then guest access and cross-user project/asset
+isolation before inviting Emma. A new registration needs its own assignment
+and appropriate consent; proof grants are not transferable.
+
+Expect an iterative first deployment, not a flawless first attempt. Use
+declarative Bicep and thin PowerShell wrappers around standard tools; inspect
+partial ARM/deployment state, repair the relevant declaration or publish step,
+and deploy again within the approved scope. Incremental ARM deployment is not
+rollback and does not guarantee property-level merging. Entra changes and
+package publishing need their own repeatable handling and targeted readback.
+
+The user accepts discarding **initial test collage projects in the application
+environment** as functionality settles; backups, backwards compatibility and
+migrations are not initial-rollout requirements. Existing development/archive
+data and original source photos remain out of scope for deletion. This does
+not waive real authentication or cross-user isolation requirements.
+
+Once deployment is settled, an optional fresh-resource redeployment may provide
+extra confidence. It is not a first-release prerequisite or deletion approval:
+agree its exact resource/test-data scope first, including effects on identities,
+generated hostnames, permissions and callbacks. Do not automatically delete the
+RG. Before later projects become valued data, explicitly revisit preservation.
+No new cloud operations, model allowance or proof-retention extension is
+authorized by recording this strategy.
+
 ## Stages and approval gates
 
 | Stage | Intended outcome | Current gate/status |
 |---|---|---|
-| Design and proof planning | Maintain the living design; select exact hosting/proof scope and spending boundaries. | 020a drafted with agreed direction and proposed configuration/limits for review. |
+| Design and proof planning | Maintain the living design; select exact hosting/proof scope and spending boundaries. | Initial proof planning completed through 020a; subsequent briefs retain separate scope and approval. |
 | [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | All three gates user-accepted as a successful bounded proof with documented limitations; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof). Retention follow-up remains open; no two-worker experiments. |
-| Application authentication/ownership integration | Replace the fixed development owner with verified request-specific ownership; add admission, session UX, CSRF protection and deployment bypass rejection across the real workflow. | Requires proof results, a go/change/stop decision and separate implementation brief approval. |
-| Private pilot deployment and acceptance | Deploy repeatably with managed identity and operational controls; verify main account, separate non-admin guest and cross-user project isolation before inviting Emma. | Separately scoped and approved after integration readiness; numbering remains open. |
-| Hosted measurement and optional follow-up | Measure the deployed workflow and consider evidence-driven performance changes. | Separate approval; not a prerequisite for the isolated proof and does not reopen 019. |
+| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Adapt the real API/UI for verified request identities, admission, owner-scoped storage, session UX, CSRF protection and hosted bypass rejection. Preserve explicit local/offline development. | Draft brief for review, not implementation approval. Complete when application integration passes offline checks followed by a short user-led local smoke check and is ready to deploy; hosted authentication is not yet accepted. Session lifetime/removal policy is agreed, with platform enforcement verified in 020c. |
+| 020c: Deploy the real application | Create `ai-collage-prod` using Bicep and thin PowerShell wrappers; configure the permanent Entra registration, managed identities, storage, gateway and publishing. | Complete when main and the established non-admin guest can sign in, create/reopen projects, view photos and use private delivery, with cross-user isolation and session-policy enforcement verified. Initial acceptance excludes model calls. Requires separate deployment/test approval. |
+| 020d: Hosted collage workflow and pilot acceptance | Exercise bounded real conversations, generation, history, downloads and recovery under the hosted workload. | Complete when main and guest workflows are accepted, followed by Emma's intended experience and explicit parent-020 closeout against agreed criteria. Live/model allowances and the pilot require separate scope and approval. |
+| 020e: Optional operational/performance follow-up | Address problems demonstrated by hosted use; optionally prove a clean redeployment. | Separately scoped, evidence-driven work; not an automatic prerequisite for using the application or closing the initial rollout, and does not reopen 019. Fresh-resource deletion/redeployment requires explicit scope and approval. |
 
 A successful isolated proof is not acceptance of the full application and does
 not authorize the next stage. Record unresolved findings; change the hosting or
 authentication approach, narrow scope or stop if the arrangement is unsuitable.
+The user intends to commit the planning work and cut a new branch after the
+020b discussion/brief, before implementation. This tracker does not authorize
+Git changes. Proof-resource housekeeping is tracked separately by the user.
 
 ## Proof boundary and testing sequence
 
@@ -109,7 +153,7 @@ and unused historical service allowances are not permission for new work.
 
 Each stage needs its own measurable criteria, evidence and user acceptance.
 The isolated package has [offline and live gate results](020a_results.md),
-including user-accepted hosting/direct authentication, not a completed gateway
-or application-integration result. Parent completion requires
+including user-accepted hosting, direct authentication and composed gateway
+behaviour, not an application-integration result. Parent completion requires
 explicitly agreed outcomes and closeout; maintaining a design document or
 proving login alone does not establish authenticated deployment readiness.

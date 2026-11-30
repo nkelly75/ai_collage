@@ -43,17 +43,54 @@ development Blob access. That is not end-user authentication or hosted readiness
 
 | Area | Direction | Verification status |
 |---|---|---|
-| Backend | Retain Python Azure Functions; trial Flex Consumption in East US with the smallest practical proof instance. | Local Functions are implemented; Flex is the proof candidate, not a verified deployed selection. |
-| End-user identity | Personal Microsoft accounts through the existing workforce Entra tenant, with explicit application admission. | Selected direction; existing tenant/account configuration has not been inspected for this work. |
-| Browser authentication | Prefer server-directed Easy Auth with a secure session cookie and one browser origin. | Selected approach to trial; proxy/cookie behavior is not yet proven. |
-| Routing and static hosting | Trial manually configured Front Door Standard with SWA Standard and direct Functions routing. | Proposed arrangement; cost researched, no resources provisioned. |
-| Domain | Use the gateway's generated HTTPS hostname; no custom domain initially. | Selected scope; callback configuration remains to be proven. |
+| Backend | Retain Python Azure Functions Flex Consumption in East US. | Synthetic proof deployed Python 3.12/v4, 512 MiB, max1/concurrency1; real application capacity remains unverified. |
+| End-user identity | Personal Microsoft accounts through the existing workforce Entra tenant, with explicit application admission. | Main and invited non-admin guest succeeded in the proof; real application admission/ownership remains unimplemented. |
+| Browser authentication | Server-directed Easy Auth with a secure session cookie and one browser origin. | Secretless login, private delivery, logout and observed expiry succeeded in the proof; application session policy is agreed below, with enforcement to be verified in 020c. |
+| Routing and static hosting | Front Door Standard with SWA Standard in East US 2 and direct Functions routing. | Composed proof passed, including a repaired full 60-second response; real application deployment remains separate. |
+| Domain | Use the gateway's generated HTTPS hostname; no custom domain initially. | Gateway-only callback and forwarded-host handling succeeded in the proof. |
 | HTML/JavaScript | Public generic application shell; protect all private data and operations at the API. | Selected direction; sign-in UI and backend enforcement are unimplemented. |
 | Ownership | Stable verified identity mapped to an owner namespace, with backend enforcement on every operation. | Existing storage partitioning is a foundation, not authenticated isolation. |
-| Service access | Backend managed identity and least-privilege Blob/Foundry permissions. | Deployment work remains; do not forward users' Azure credentials. |
-| Automation | Bicep for Azure resources; guarded PowerShell/CLI for Entra and publishing. | Isolated 020a package authored; offline validation does not establish cloud compatibility or production deployment. |
-| Sessions and scaling | Platform-managed sessions; no custom session manager or Redis planned. | Verify the chosen hosting plan; correctness must survive restart/scale-out. |
-| Admission removal | Block new sign-ins; existing authenticated sessions may continue until their original expiry, without indefinite refresh. | User-selected policy; expiry/refresh/removal behavior remains a proof gate. |
+| Service access | Backend managed identity and least-privilege Blob/Foundry permissions. | Secretless proof host/deployment storage and Easy Auth succeeded; application Blob/Foundry identity permissions remain separate. |
+| Model deployment | Reuse the existing Foundry endpoint and `gpt-5.4-mini` deployment for the hosted application; no second model deployment or Foundry resource planned. | Existing local model behavior is established; hosted managed-identity access and actual model calls remain separately verified in 020c/020d. |
+| Automation | Bicep for Azure resources; thin PowerShell wrappers around supported Entra/publishing tools. | Proof deployment succeeded with recorded repairs; use it as reference, not a production evidence framework. |
+| Hosted environment | One application target, `ai-collage-prod`, for initial functional testing and subsequent use; no additional hosted dev/test environment planned. | Agreed direction, not provisioning approval. Initial hosted test projects are disposable; existing development/archive data and original source photos remain protected. |
+| Sessions and scaling | Platform-managed sessions; no custom session manager or Redis planned. | Proof logout, expiry and max1 readback passed; restart/scale-out correctness and production lifetime are not established. |
+| Admission removal | Block new sign-ins; existing authenticated sessions may continue until their original expiry, without indefinite refresh. | Proof observed expiry and canonical refresh denial; assignment removal and encoded refresh aliases were not tested. |
+
+## 020a findings to carry into implementation
+
+Use the accepted proof to reduce deployment uncertainty, not as application
+scaffolding. This is the technical handoff for subsequent 020 briefs; the
+[results](planning/020a_results.md#gate-3-closeout-user-accepted-successful-proof)
+remain authoritative for observations, chronology, budgets and limitations.
+
+| Carry forward | Implementation reminder and reference |
+|---|---|
+| Service-specific regions | Keep Functions and storage in East US, alongside the existing East US model deployments; SWA uses supported East US 2. Front Door is global and API/auth traffic bypasses SWA, so this split adds no SWA-region hop between Functions and models. Check availability per service rather than relocating working resources to force one region. See [gateway Bicep](infra/proofs/020a/bicep/gateway.bicep) and `Invoke-Preflight` in [Hosting.ps1](infra/proofs/020a/Hosting.ps1). |
+| Consent is not admission | The proof required only `openid profile email` identity scopes, not downstream Graph data access. Tenant policy can still require approval; invitation, app assignment and consent are separate onboarding concerns. A new permanent enterprise application needs its own appropriate grants; proof grants do not transfer. Do not solve an approval prompt by adding `User.Read` or broadening tenant policy. See [consent findings](planning/020a_results.md#post-expired-retained-log-and-guest-consent-preparation) and [guest-specific consent](planning/020a_results.md#user-approved-guest-specific-openid-consent). |
+| Match registration to the actual login flow | Easy Auth used `code id_token` / `form_post`: ID-token issuance must be enabled for that flow; implicit access-token issuance stays disabled. This is not a universal requirement for every Entra app or a switch to an ID-token-only flow. See `Initialize-Directory` in [Directory.ps1](infra/proofs/020a/Directory.ps1) and the [hybrid-login correction](planning/020a_results.md#user-approved-hybrid-login-correction). |
+| Preserve secretless trust boundaries | Dedicated Easy Auth UAMI/federated credential and managed-identity host/deployment storage worked. Carry forward the exact assertion setting and trust relationship, not a secret fallback. End-user identity does not supply backend Azure credentials. See [auth Bicep](infra/proofs/020a/bicep/auth.bicep), [host Bicep](infra/proofs/020a/bicep/host.bicep) and [Directory.ps1](infra/proofs/020a/Directory.ps1). Application Blob/Foundry permissions still need their own configuration. |
+| One browser origin, direct API routing | Use gateway-only callback, Standard forwarded-proxy handling, exact HTTPS Origin and no private/auth caching. Functions ingress combines the Front Door service tag with exact FDID; SWA also restricts forwarded host. Keep SCM policy separate. See [gateway Bicep](infra/proofs/020a/bicep/gateway.bicep), `Set-FinalGateway` and `Read-EffectiveSettings` in [Hosting.ps1](infra/proofs/020a/Hosting.ps1). Adapt routing for the real SPA without masking API errors or missing assets with successful HTML. |
+| Compatible request deadlines | The repaired fixture proved successful authenticated delivery after a full 60-second wait, bypassing SWA's 45-second API proxy. Proof gateway/Functions deadlines are examples, not application defaults or unlimited-duration guarantees. Align real workload deadlines with headroom; decide separately if asynchronous operations are needed. See [routing constraints](#proposed-request-routing), [delay fixture](infra/proofs/020a/functions/fixtures.py) and [browser outcome](planning/020a_results.md#remaining-browser-acceptance). Do not require worker-identification metadata for an unrelated duration check. |
+| Standard, reproducible publishing | Pin the official SWA CLI locally in the chosen deployment tooling package and run its normal deploy command from outside the artifact directory. The proof-local location is a reference, not a required application tooling location. Keep its publishing token process-only/no-keychain. Functions uses standard Core Tools publishing with basic auth off. See [package.json](infra/proofs/020a/package.json) and `Publish-Static` / `Publish-Functions` in [Hosting.ps1](infra/proofs/020a/Hosting.ps1). |
+| Explicit dependencies and state-aware recovery | Bicep origin-override rules must depend on an enabled origin, not merely its group. Inspect ARM failures/partial resources and official deployment status before another Apply/upload. Keep useful redacted diagnostics. Distinguish the fixed fixture JSON 503 from unresolved transient HTML 503s; bounded recovery is not a proven root cause or permission to replay mutations. See [deployment findings](planning/020a_results.md#deployment-findings-and-corrections), [automated boundaries](planning/020a_results.md#final-readback-and-automated-boundaries) and [repair reconciliation](planning/020a_results.md#remaining-browser-acceptance). |
+| Preserve unrelated configuration | Auth, identity and application-setting changes must preserve intended runtime/deployment settings. ARM incremental mode is not property-level merging or rollback: omitted resources remain, but a redeployed resource can have properties reset. Declare intended settings coherently and read back critical values. See the [auth-only template](infra/proofs/020a/bicep/auth.bicep), `Update-AppSettings`, `Set-FinalGateway` and `Read-EffectiveSettings` in [Hosting.ps1](infra/proofs/020a/Hosting.ps1). |
+| Separate permission boundaries | Azure deployment/RBAC permissions, Entra registration/consent administration and end-user assignment/admission are different capabilities. A successful ARM deployment does not establish user access; administrator exemptions can hide admission defects. Reuse the non-admin guest for the real workflow. See `Assert-Users` / `Set-ProofAssignment` in [Directory.ps1](infra/proofs/020a/Directory.ps1) and the [main/guest findings](planning/020a_results.md#gate-2-closeout-user-accepted-learning-result). |
+| Measure server-side expiry separately | Brave's Session cookie expiry described browser persistence, not the server's authentication lifetime. Do not copy the proof's five-minute setting into production or infer its exact cutoff from cookie metadata. Apply the agreed eight-hour fixed application policy below and verify its enforcement in 020c. See [cookie observations](planning/020a_results.md#main-account-cookie-attributes) and [observed expiry](planning/020a_results.md#guest-browser-sequence-and-delay-failure). |
+| Make the data lifecycle explicit | Keep storage and hosting boundaries identifiable even when both belong to one RG. Initial application test projects may be discarded, so backup systems, legacy compatibility and migrations are not initial deployment prerequisites. That does not make existing development/archived data or source photos disposable. Agree when later data becomes worth preserving before changing that lifecycle. See [application environment and data lifecycle](#application-environment-and-data-lifecycle). |
+
+For application deployment, prefer declarative Bicep plus small, explicit
+PowerShell wrappers for build/publish, directory setup and targeted readback.
+Keep essential target validation, credential handling, finite waits and clear
+errors. Do not transplant the proof's manifest/acceptance engine, historical
+request ledger or multi-gate command framework. Deployment scripts should not
+silently install tools, change authentication policy or replay paid/uncertain
+application operations.
+
+Still separate from feasibility: verified request-specific ownership across
+the real workflow, cross-user project isolation, production session/admission
+policy, application identity permissions, and real workload/capacity behaviour.
+The proof does not remove those implementation/verification responsibilities.
 
 ## Proposed request routing
 
@@ -100,6 +137,9 @@ Microsoft accounts are invited as guests and explicitly granted app access.
 Tenant membership or successful sign-in alone must not grant admission.
 Entra's assignment-required setting exempts Global Administrators; explicit
 backend admission and a distinct non-admin test account are still necessary.
+The agreed application mechanism is Entra app assignment plus a configured
+backend allowlist of stable tenant/object identities, without an admin UI or
+a directory lookup on each request.
 
 The API obtains verified platform claims only through its protected ingress,
 checks application admission, and derives a stable owner identity, such as the
@@ -112,6 +152,9 @@ uploads, reads, prompts, operations, history, source selection, original photos,
 thumbnails and downloads. Validate references remain within authorized storage.
 Private Blob paths organize data; server-side checks enforce isolation.
 Per-project Azure RBAC is not required.
+Ownership is strictly creator-only: no sharing, transfer or administrator
+override. Foreign-owned resources use the same not-found response as unknown
+resources, without searching another owner's namespace to disclose existence.
 
 The backend managed identity has service permissions; end users do not need
 Azure resource or directory administration roles. Using the developer's main
@@ -147,12 +190,37 @@ pages. Clear private UI state when access is lost; offer reauthentication withou
 automatically repeating a paid or uncertain mutation.
 
 A valid app session permits normal API, image and download requests through
-the same origin. Exact session lifetime, refresh and logout behavior require
-proof; no custom browser token store or distributed session cache is planned.
-Removing admission blocks new sign-ins, while an already authenticated session
-may remain usable until its original expiry. This does not require immediate
-cookie invalidation, but refresh must not extend removed users' access
-indefinitely. Production lifetime and exact enforcement remain unproven.
+the same origin. The proof demonstrated delivery, logout, observed expiry and
+canonical refresh denial; application policy is agreed below, not yet verified.
+No custom browser token store or distributed session cache is planned.
+
+The user agreed the following application session policy on 2026-11-30:
+
+- Fixed eight-hour lifetime from authentication; activity does not extend it.
+- No separate idle timeout.
+- No automatic application-session renewal; disable session refresh with zero
+  refresh grace. After expiry, require sign-in again.
+- Removing access blocks new sign-ins; an existing session may retain access
+  until its original expiry, at most eight hours after authentication. Reject
+  immediately when the backend admission check knows the user is denied; do
+  not promise immediate detection of an Entra assignment change.
+- Logout ends the current browser's application session, without promising
+  logout across all devices or Microsoft services.
+
+Microsoft's own sign-in session may make reauthentication quick, but must not
+bypass application admission. Expiry preserves saved work, clears private UI
+state and offers sign-in without automatically replaying uploads or model
+requests. Clear unsent text and unsubmitted photo selections rather than keeping
+drafts across expiry. After reauthentication, interrupted work uses manual
+**Check status**, not automatic operation recovery; ordinary saved-project
+reads may restore content but must not continue generation or repeat mutations.
+Warn on explicit logout only when drafts, unsubmitted selections or
+running/uncertain operations exist, explaining draft loss and that logout is
+not server cancellation.
+Define implementation in the [020b draft](planning/020b-application-authentication-and-ownership.md)
+and verify the fixed deadline,
+refresh denial and access-removal behavior in 020c. This is an agreed policy,
+not a claim that the deployed application already enforces it.
 
 OpenID consent is separate from admission/assignment. In the isolated proof,
 the main account consented to `openid profile email`, and the user subsequently
@@ -171,8 +239,8 @@ the Microsoft Graph Bicep extension is optional, not an automation prerequisite.
 Prefer the documented [Easy Auth managed-identity client assertion](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-provider-aad#use-a-managed-identity-instead-of-a-secret)
 for the workforce provider: a dedicated user-assigned identity trusted by the
 Entra registration through federation. Direct secretless bootstrap on Flex
-remains to be proven; do not silently substitute an implicit flow or client
-secret. Flex host/deployment storage also supports managed identity.
+succeeded in 020a; do not silently substitute an ID-token-only flow or client
+secret. Managed-identity host/deployment storage also succeeded in the proof.
 No Key Vault is currently selected.
 
 Runtime and publishing credentials are separate: the documented SWA CLI path
@@ -180,29 +248,46 @@ uses a publishing token. Retrieve/use it only during authorized publishing,
 without source/log/output or persistent credential storage. Verify publishing
 with Functions basic authentication disabled and application origins restricted.
 
-Keep pilot resources disposable and separate from existing development resources
-and archived project data. Teardown must explicitly preserve photos/projects and
-identify any Entra configuration to retain or remove. Resource deployment alone
-does not remove directory registrations or stop every other service's charges.
+### Application environment and data lifecycle
+
+Use one intended hosted application environment in `ai-collage-prod`, including
+initial functional testing. No additional permanent Azure dev/test environment
+is planned; local/offline development and tests remain useful. Resource names,
+parameters and the exact deployment scope belong in the next approved brief.
+
+Initial collage test projects in that environment, including their imported
+copies and derived assets, may be cleared or recreated while functionality
+settles. Do not make backups, backwards compatibility or data migrations a
+prerequisite for that initial rollout. Keep hosting/storage boundaries explicit
+without requiring separate resource groups solely to protect disposable test
+data. Before relying on the environment for valued ongoing projects, revisit
+which data must survive deployment or teardown.
+
+This permission does not apply to existing development resources, local/Blob
+projects, archived evidence or original source photos. Any destructive operation
+must still have an explicit, reviewed target and scope; a possible later
+clean-redeployment exercise is not an instruction to delete resources now.
+Identify Entra configuration to retain or remove separately: resource deployment
+or RG deletion does not clean up directory objects or stop unrelated charges.
 
 ## Unresolved design questions
 
 | Area | Decision still needed |
 |---|---|
-| Functions hosting | Verify the East US Flex candidate, runtime, smallest practical instance, scale settings and compatible request durations. |
-| Trusted ingress and routing | Supported origin controls, forwarded-host handling, callback configuration and SPA/API routing behavior. |
-| Identity and admission | Existing tenant/account configuration, exact admission enforcement and stable owner-key representation. |
-| Browser sessions | Session lifetime/refresh/logout, denied-access behavior and CSRF controls across supported mutations. |
-| Service credentials | Verify secretless Easy Auth bootstrap and host/deployment identities; safely handle the separate SWA publishing token. |
-| Operations | Deployment dependencies, diagnostics and separation of disposable hosting from retained data/directory configuration. |
+| Functions hosting | Select real application capacity and deadlines using the proven East US Flex baseline; establish behaviour under the actual workload. |
+| Trusted ingress and routing | Apply the proven gateway controls to the real SPA/API and confirm error/fallback behaviour. |
+| Identity and admission | Integrate verified request identities, stable owner keys and admission enforcement throughout real project operations; verify cross-user isolation. |
+| Browser sessions | Implement the agreed fixed eight-hour/no-renewal policy and denied-access UX; cover CSRF across real mutation methods. Verify lifetime, refresh denial and removal in 020c; restart/scale-out remain untested by the bounded proof. |
+| Service credentials | Configure application Blob/Foundry permissions and permanent registration/consent using proven secretless patterns; keep publishing credentials separate. |
+| Operations | Implement thin standard deployment wrappers, useful safe diagnostics and an explicit retained-data/directory lifecycle. Earlier transient HTML 503s remain unexplained. |
 
 [020](planning/020-authentication-and-deployment.md) tracks how these questions
 will be resolved through gated work. The
-[draft 020a brief](planning/020a-hosting-and-authentication-proof.md) owns exact
-fixtures, browser steps, request durations, proposed limits and execution gates.
+[020a brief](planning/020a-hosting-and-authentication-proof.md) records exact
+fixtures, browser steps, request durations, limits and execution gates.
 The parent retains overall test sequencing and baseline pricing;
-[020a results](planning/020a_results.md) holds authoring evidence and remaining
-proof requirements. The approved authoring pass does not authorize deployment.
+[020a results](planning/020a_results.md) holds accepted evidence and limitations.
+Neither proof acceptance nor this handoff authorizes application deployment.
 
 ## Alternatives and exclusions
 
