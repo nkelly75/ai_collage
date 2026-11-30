@@ -175,6 +175,24 @@ measurements and production request observations. This closes overall 019,
 not authenticated deployment. Optional performance follow-ups are deferred;
 further implementation and live measurements require separate approval.
 
+[020: Authentication and deployment](020-authentication-and-deployment.md)
+is a **parent tracker for design and gated follow-up**, not provisioning
+approval. [The living design](../auth-deploy.md) records
+personal Microsoft accounts, explicit admission, the cookie approach and the
+proposed SWA/Front Door/Functions arrangement. The
+[020a isolated proof brief](020a-hosting-and-authentication-proof.md) has an
+completed, offline-verified authoring pass following the user's
+2026-11-30 request; see [results](020a_results.md). Gate 1 read-only preflight
+was subsequently authorized and completed with a confirmed target.
+Gate 1 deployment and repairs were then approved; infrastructure/readback and
+first publishing succeeded. A data-only retry passed after an initial 503,
+but post-republish/restart identity returned 503 before a manual retry passed.
+The user-approved bounded 503-backoff sequence then passed full verification,
+preserving the initial failures. Host v4 and cost/retention review are recorded;
+the user accepted gate 1 with its recorded limitations on 2026-11-30.
+020a remains open;
+later gates and application integration remain separately gated.
+
 ## Planning records
 
 Numbering is reading order, not phase numbering. These records are snapshots
@@ -217,6 +235,8 @@ and record 003 spans several feature increments.
 | [019c: Complete web persistence](019c-complete-web-persistence.md) | Complete and closed after offline/real-account verification and user acceptance. | [Results](019c_results.md); complete locally hosted web workflow with Blob persistence. |
 | [019d: Performance results](019d_results.md) | Complete and closed with user acceptance following offline/browser verification. | Preserved raw evidence, controlled transport reductions, real-photo thumbnails and production request observations. |
 | [019d: Measured reads and stored thumbnails](019d-measured-read-and-thumbnail-improvements.md) | Complete and closed with user acceptance. | Metadata-only snapshots, targeted image reads, bounded GETs and stored thumbnails; later optimization remains separate. |
+| [020: Authentication and deployment](020-authentication-and-deployment.md) | Parent tracker; 020a offline authoring complete. | [Living design](../auth-deploy.md); application integration and deployment remain gated. |
+| [020a: Hosting and authentication proof](020a-hosting-and-authentication-proof.md) | Gate 1 accepted with bounded-backoff and cost/retention limitations; 020a remains open. | [Results](020a_results.md); gates 2/3 remain unstarted and separately triggered. |
 
 Historical status statements, instructions, and budgets apply only to their
 recorded increments. They do not authorize new implementation, service calls,
@@ -254,13 +274,41 @@ and human-led trials. Model-generated geometry can still require corrections;
 future evaluation needs separate approval.
 
 React + TypeScript + Vite remains the intended UI, with backend-rendered
-previews. Azure Functions and private Blob Storage remain the target deployment,
-initially with backend-mediated image transfers. These are directions, not
-implemented components. Authentication and per-user authorization are gates
-before sharing a cloud deployment; the local development-owner namespace is
-not authentication.
+previews. The locally hosted UI/Functions and private Blob persistence are
+implemented; authenticated Azure hosting remains unimplemented, initially with
+backend-mediated image transfers. Authentication and per-user authorization
+are gates before sharing a cloud deployment; the local development-owner
+namespace is not authentication. [auth-deploy.md](../auth-deploy.md) holds
+the proposed deployment design, not current implemented behavior.
 
 ## Future phases
+
+### Tentative sequence after 019
+
+With 019 closed, the next larger direction is the blueprint's
+[authenticated cloud deployment](001-project-blueprint.md#phase-3-authenticated-cloud-deployment).
+This is a rough sequence, not approved scope, fixed phase numbering or permission
+to provision resources or make service calls. [020](020-authentication-and-deployment.md)
+now records the parent scope and gates. The isolated
+[020a proof](020a-hosting-and-authentication-proof.md) has completed offline
+authoring and separately approved gate 1 execution; later steps remain gated
+and can be split or combined when their
+briefs are agreed.
+
+| Step | High-level outcome |
+|---|---|
+| Authentication and deployment design and isolated proof ([020a](020a-hosting-and-authentication-proof.md)) | Personal Microsoft accounts through the existing workforce Entra tenant are the selected invited-user direction. Offline authoring covers isolated East US SWA/Front Door/Functions trials; resource/test/spending limits and each cloud execution gate require explicit user review/triggering. |
+| Authentication and ownership implementation | Sign-in, explicitly permitted users and server-enforced ownership across projects, uploads, conversations, previews and downloads; no local authentication bypass in deployment. |
+| Private Azure pilot deployment | Separate deployed resources, backend managed identity for Blob/Foundry, suitable region, SPA routing and hosting that accommodates model-stage requests. |
+| Hosted verification and measurements | Establish the developer's main-account workflow, then test a separate developer-controlled personal Microsoft account invited as a non-admin guest before inviting Emma. Verify access isolation and the complete user workflow, then repeat browsing and bounded generation measurements under the deployed identity/network configuration. |
+| Optional evidence-driven performance improvements | Investigate client/credential reuse and authorized direct image delivery if hosted measurements justify them; conversation read projections and original-photo thumbnails remain lower-priority candidates. |
+
+Performance ideas are not prerequisites for the first private pilot and do not
+reopen 019. Detailed authentication-versus-Blob timing investigation is deferred
+until hosted measurements warrant it. Richer editing and vision remain separate
+product directions, not deployment prerequisites.
+
+### Brief and approval conventions
 
 Add a new numbered brief for each substantial phase, keeping its path stable
 through proposal, approval, implementation, and completion. Each brief should

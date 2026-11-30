@@ -8,6 +8,12 @@ collage implementations.
 This describes the current code, not a deployment plan. The
 [planning index](planning/README.md) tracks approval gates and implementation
 status; the [README](README.md) is the usage entry point.
+The proposed authentication/hosting design lives in [auth-deploy.md](auth-deploy.md);
+its hosted proof and application integration are not verified or implemented
+in the application. Separate [020a proof tooling](infra/proofs/020a/README.md)
+contains synthetic Functions/UI and guarded infrastructure scripts, not a
+second collage implementation. It imports no collage packages and connects
+neither to application data nor Foundry; deployment remains user-triggered.
 
 ## Packages and adapters
 

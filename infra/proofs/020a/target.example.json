@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "subscriptionId": "00000000-0000-0000-0000-000000000000",
+  "tenantId": "00000000-0000-0000-0000-000000000000",
+  "mainUserId": "00000000-0000-0000-0000-000000000000",
+  "guestUserId": "00000000-0000-0000-0000-000000000000",
+  "operatorIpv4": "192.0.2.10/32",
+  "slug": "replace12hex",
+  "resourceGroup": "ai-collage-proof-020a-replace12hex",
+  "stateDirectory": "C:\\Users\\YOUR_USER\\collage-proof-020a\\replace12hex"
+}

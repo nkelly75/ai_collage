@@ -1,0 +1,30 @@
+{
+  "runId": "REPLACE_FROM_MANIFEST",
+  "gate": 2,
+  "packageHash": "REPLACE_FROM_MANIFEST",
+  "criteria": {
+    "secretlessBootstrap": "unproven",
+    "directCallback": "unproven",
+    "mainAndGuest": "unproven",
+    "unauthenticated401": "unproven",
+    "unadmitted403": "unproven",
+    "forgedHeaders": "unproven",
+    "csrf": "unproven",
+    "logout": "unproven",
+    "restart": "unproven",
+    "expiryRemoval": "unproven",
+    "refreshBounded": "pending-gate3",
+    "chargesRetention": "unproven"
+  },
+  "observations": {
+    "functionsHostMajor": 0,
+    "cookieSecure": false,
+    "cookieHttpOnly": false,
+    "cookieSameSite": "Lax",
+    "cookieLifetimeSeconds": 0,
+    "expiryOriginalBounded": false,
+    "freshRemovedSigninDenied": false,
+    "noPrivateUiRetained": false,
+    "sessionRestartVerified": false
+  }
+}

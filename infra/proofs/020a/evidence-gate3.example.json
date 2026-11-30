@@ -1,0 +1,35 @@
+{
+  "runId": "REPLACE_FROM_MANIFEST",
+  "gate": 3,
+  "packageHash": "REPLACE_FROM_MANIFEST",
+  "criteria": {
+    "gatewayCallbackOnly": "unproven",
+    "forwarding": "unproven",
+    "privateImagesDownloads": "unproven",
+    "noCache": "unproven",
+    "directOriginDenied": "unproven",
+    "csrf": "unproven",
+    "delay60": "unproven",
+    "logoutExpiry": "unproven",
+    "assignmentRemovalFreshSignin": "unproven",
+    "refreshBounded": "unproven",
+    "restart": "unproven",
+    "twoWorkers": "unproven",
+    "scaleRestored": "unproven",
+    "chargesRetention": "unproven"
+  },
+  "observations": {
+    "functionsHostMajor": 0,
+    "cookieSecure": false,
+    "cookieHttpOnly": false,
+    "cookieSameSite": "Lax",
+    "cookieLifetimeSeconds": 0,
+    "expiryOriginalBounded": false,
+    "freshRemovedSigninDenied": false,
+    "distinctHashedWorkers": 0,
+    "delaySeconds": 0,
+    "refreshDenied": false,
+    "noPrivateUiRetained": false,
+    "sessionRestartVerified": false
+  }
+}

@@ -1,0 +1,6 @@
+__pycache__/
+.offline/
+local.settings.json
+*.zip
+*.template.json
+*.parameters.json
