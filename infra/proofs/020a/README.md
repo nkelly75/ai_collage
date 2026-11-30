@@ -66,7 +66,7 @@ approved existing native publishing-client path/hash must be supplied for gate3;
 none was supplied/executed during authoring. Obtain separate tooling approval
 if that client is missing. No installation or Azure command ran.
 The current offline run passed nine PowerShell parses, 71 mocked guard/publisher
-checks, 50 mocked lifecycle regressions, 28 actual-compiled-template forwarding
+checks, 59 mocked lifecycle regressions, 28 actual-compiled-template forwarding
 checks, four Bicep compilations, 18 Python tests and 11 Node tests.
 Publisher-failure tests verified environment clearing and no token in generated
 files; their isolated scratch bundle was removed. Mock acceptance output is
@@ -82,6 +82,9 @@ Readback compares attached-identity resource IDs case-insensitively: ARM may
 return identity-map keys using `resourcegroups` rather than `resourceGroups`.
 Azure's terminal `Deny Any` rule at priority 2147483647 is recognized during
 ingress readback; extra allow rules still fail the exact operator-only check.
+Gate 2's auth-only template has no outputs: successful deployment preserves
+the existing hosting outputs and advances the stage. Output-bearing gates still
+require their declared deployment outputs.
 
 ## Local target and approvals
 
@@ -213,12 +216,18 @@ required service principal, FIC trusting the dedicated Easy Auth UAMI
 (`issuer = tenant/v2.0`, `subject = UAMI principal object ID`,
 `audience = api://AzureADTokenExchange`), and the two approved assignments.
 No Microsoft Graph API permissions, client secret, key/certificate or temporary
-bootstrap is used. Readback verifies the FIC and absence of app credentials.
+bootstrap is used. The web registration enables ID-token issuance for Easy Auth's
+`code id_token` hybrid login, while access-token issuance remains disabled.
+Gateway callback replacement retains these flags; readback rejects disabled
+ID-token issuance or enabled access-token issuance.
+Readback verifies the FIC and absence of app credentials.
 Apply merges `OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID` with existing runtime/
 deployment settings, then applies only the auth child. Global Administrators'
 assignment exception is also restricted by platform allowed identities and
 backend tid/oid allowlist. Actual secretless bootstrap on Flex remains a live
-criterion; failure must not silently fall back to implicit grants/a secret.
+criterion; failure must not silently fall back to an ID-token-only implicit
+flow or a secret. Inspect only the login redirect's response type/mode when
+confirming the flow; do not retain its full URL, nonce, cookies or tokens.
 Identity aliases must be unique/unambiguous; legitimate repeated unrelated
 roles/groups are accepted without exposing raw claims in fixture responses.
 
@@ -246,10 +255,18 @@ Before each action reserve the shared allowance (below). In separate profiles:
    `href='/api/proof/download'` use cookies without URLs containing tokens.
 4. One manual POST:
    `fetch('/api/proof/action',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{"operation":"acknowledge"}'})`.
-   Browser supplies the exact HTTPS Origin. Reserve subsequent requests and use
-   DevTools **Edit and Resend** to remove/replace Origin: both must be 403.
-   Browser JS cannot spoof its own Origin header; UI CSRF buttons explain this
-   rather than claiming a fake successful test.
+   Browser supplies the exact HTTPS Origin. Under the user-approved simpler
+   gate 2 evidence path, reserve one further request and submit a native POST
+   from an external local HTML form to this action endpoint while signed in.
+   Require a real 403, not 401 or 415. Easy Auth can reject cookie-authenticated
+   browser POSTs from untrusted origins before Python, so a plain browser 403
+   without fixture JSON is a valid boundary denial. Record the response actually
+   seen; claim `origin_rejected` JSON only if observed. A local file has an
+   opaque/untrusted origin; Python also checks origin before form content type.
+   Existing offline tests cover absent, null and incorrect HTTPS Origin values.
+   This replaces manual header editing; do not claim both edited cases passed
+   live. The page must have no scripts, automatic requests or cookie export.
+   Browser JS cannot spoof its own Origin header.
 5. Anonymous profile must get platform 401. Existing unadmitted identity must
    fail assignment/platform admission (403 where applicable); do not create or
    assign another directory object to obtain the negative case. Verify sends a

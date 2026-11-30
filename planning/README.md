@@ -180,18 +180,17 @@ is a **parent tracker for design and gated follow-up**, not provisioning
 approval. [The living design](../auth-deploy.md) records
 personal Microsoft accounts, explicit admission, the cookie approach and the
 proposed SWA/Front Door/Functions arrangement. The
-[020a isolated proof brief](020a-hosting-and-authentication-proof.md) has an
-completed, offline-verified authoring pass following the user's
-2026-11-30 request; see [results](020a_results.md). Gate 1 read-only preflight
-was subsequently authorized and completed with a confirmed target.
-Gate 1 deployment and repairs were then approved; infrastructure/readback and
-first publishing succeeded. A data-only retry passed after an initial 503,
-but post-republish/restart identity returned 503 before a manual retry passed.
-The user-approved bounded 503-backoff sequence then passed full verification,
-preserving the initial failures. Host v4 and cost/retention review are recorded;
-the user accepted gate 1 with its recorded limitations on 2026-11-30.
-020a remains open;
-later gates and application integration remain separately gated.
+[020a isolated proof brief](020a-hosting-and-authentication-proof.md) has
+user-accepted gates 1 and 2 with documented limitations; see the
+[gate 2 closeout](020a_results.md#gate-2-closeout-user-accepted-learning-result)
+for evidence and unperformed checks. Gate 2 established the direct-host
+secretless main/guest authentication arrangement, not final gateway compatibility.
+The strict checker/manifest still needs offline alignment with the accepted
+limited scope; missing observations are not passes.
+The user will commit gate 2 progress before reduced gate 3 preparation.
+Test UI code belongs under `infra\proofs\020a`; two-worker experiments are
+excluded. 020a remains open, and gate 3 cloud execution/application integration
+remain separately gated.
 
 ## Planning records
 
@@ -236,7 +235,7 @@ and record 003 spans several feature increments.
 | [019d: Performance results](019d_results.md) | Complete and closed with user acceptance following offline/browser verification. | Preserved raw evidence, controlled transport reductions, real-photo thumbnails and production request observations. |
 | [019d: Measured reads and stored thumbnails](019d-measured-read-and-thumbnail-improvements.md) | Complete and closed with user acceptance. | Metadata-only snapshots, targeted image reads, bounded GETs and stored thumbnails; later optimization remains separate. |
 | [020: Authentication and deployment](020-authentication-and-deployment.md) | Parent tracker; 020a offline authoring complete. | [Living design](../auth-deploy.md); application integration and deployment remain gated. |
-| [020a: Hosting and authentication proof](020a-hosting-and-authentication-proof.md) | Gate 1 accepted with bounded-backoff and cost/retention limitations; 020a remains open. | [Results](020a_results.md); gates 2/3 remain unstarted and separately triggered. |
+| [020a: Hosting and authentication proof](020a-hosting-and-authentication-proof.md) | Gates 1 and 2 user-accepted with limitations; strict gate 2 checker/manifest alignment pending. | [Closeout](020a_results.md#gate-2-closeout-user-accepted-learning-result); reduced gate 3 preparation follows the user's commit, with no two-worker experiments. |
 
 Historical status statements, instructions, and budgets apply only to their
 recorded increments. They do not authorize new implementation, service calls,

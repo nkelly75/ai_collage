@@ -67,7 +67,7 @@ function Initialize-Directory {
         $app = Invoke-Rest POST 'https://graph.microsoft.com/v1.0/applications' @{
             displayName = $name; description = "020a:$($script:State.runId)"; signInAudience = 'AzureADMyOrg'
             web = @{ redirectUris = @("https://$($script:State.outputs.appHost)/.auth/login/aad/callback")
-                implicitGrantSettings = @{ enableAccessTokenIssuance = $false; enableIdTokenIssuance = $false } }
+                implicitGrantSettings = @{ enableAccessTokenIssuance = $false; enableIdTokenIssuance = $true } }
             requiredResourceAccess = @()
         }
         $script:State.directory = @{

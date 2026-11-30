@@ -179,7 +179,7 @@ function Invoke-Deployment {
         return
     }
     $result = Wait-ProofDeployment $scope "020a-gate$Gate"
-    $outputs = $result.properties.outputs
+    $outputs = if ($Gate -eq 2) { @{} } else { $result.properties.outputs }
     if ($Gate -eq 1) { $outputs = $outputs.proofOutputs.value }
     foreach ($key in $outputs.Keys) {
         $value = $outputs[$key].value
@@ -227,7 +227,7 @@ function Set-FinalGateway {
     $null = Assert-DirectoryOwned
     $callback = "https://$($script:State.outputs.gatewayHost)/.auth/login/aad/callback"
     $null = Invoke-Rest PATCH "https://graph.microsoft.com/v1.0/applications/$($script:State.directory.applicationId)" @{
-        web = @{ redirectUris = @($callback); implicitGrantSettings = @{ enableAccessTokenIssuance = $false; enableIdTokenIssuance = $false } }
+        web = @{ redirectUris = @($callback); implicitGrantSettings = @{ enableAccessTokenIssuance = $false; enableIdTokenIssuance = $true } }
     }
     Update-AppSettings @{ PROOF_ORIGIN = "https://$($script:State.outputs.gatewayHost)" }
     $parameters = Get-Parameters 2
@@ -333,7 +333,11 @@ function Read-EffectiveSettings {
             $script:Target.mainUserId -notin $aad.validation.defaultAuthorizationPolicy.allowedPrincipals.identities -or
             $script:Target.guestUserId -notin $aad.validation.defaultAuthorizationPolicy.allowedPrincipals.identities -or
             ($aad.login.loginParameters -join ' ') -match 'offline_access') { throw 'Easy Auth admission/session readback failed.' }
-        $null = Assert-DirectoryOwned
+        $app = Assert-DirectoryOwned
+        if ($app.web.implicitGrantSettings.enableIdTokenIssuance -ne $true -or
+            $app.web.implicitGrantSettings.enableAccessTokenIssuance -ne $false) {
+            throw 'Easy Auth hybrid login requires ID token issuance only; registration readback failed.'
+        }
     }
     if ($Gate -eq 3) {
         if (-not $script:State.ContainsKey('finalized') -or -not $script:State.finalized) { throw 'Gate3 is not finalized.' }

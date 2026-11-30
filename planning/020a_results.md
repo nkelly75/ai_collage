@@ -1,31 +1,89 @@
 # 020a: Authoring and proof results
 
-**Status:** Bounded offline authoring approved on 2026-11-30, completed and
-offline verified.
-Gate 1 read-only hosting prerequisites were subsequently checked with separate
-user approval, and the guarded preflight completed. No deployment,
-Entra mutation, publishing or live fixture test had run at that point.
-The user then approved gate 1 deployment and targeted repairs. Infrastructure
-readback and the first publishing succeeded; health and identity checks passed,
-but data initially returned a platform 503. A separately user-approved single
-data-only retry returned the expected 401 JSON without deployment changes.
-The user then approved republish/restart, host-version confirmation and a
-cost/retention review. Republish/restart and configuration readback succeeded,
-but post-restart identity returned a platform 503. A separately approved
-identity-only retry subsequently returned the expected 401 JSON.
-The user-approved bounded 503-backoff sequence then passed all three checks,
-preserving its initial failures. Immediate checks without backoff remain unreliable;
-actual host v4 is observed;
-cost data has no reported usage yet, and resources are retained within the
-existing review window. The user accepted gate 1 on 2026-11-30 with these
-limitations; acceptance is persisted in the existing manifest. No unattended
-retry, size increase or later gate was performed.
-This accepts the isolated hosting gate, not authentication/gateway compatibility,
-production readiness or the complete 020a proof.
+**Status:** Gate 1 is user-accepted and recorded in the execution manifest.
+On 2026-11-30 the user also accepted gate 2 as a bounded learning result with
+the limitations below, rather than continuing the exhaustive browser checklist.
+Gate 3 has not run; 020a and real-application deployment are not complete.
+The user will commit gate 2 progress before further offline gate 3 preparation.
+Two-worker experiments are explicitly excluded.
 
 See the [brief](020a-hosting-and-authentication-proof.md),
 [020 parent](020-authentication-and-deployment.md) and
 [living design](../auth-deploy.md) for scope and approval boundaries.
+
+## Gate 2 closeout: user-accepted learning result
+
+After discussing the time spent on the proof, the user agreed to close gate 2
+with transparent limitations and requested this documentation before their
+commit. This accepts the observed direct-host authentication arrangement,
+not unperformed tests, final gateway compatibility or production readiness.
+Earlier sections retain the original failures, interim status and accounting.
+
+### What was established
+
+| Area | Evidence and conclusion |
+|---|---|
+| Secretless authentication | Entra/Easy Auth configuration and live readback use the dedicated managed identity and federated credential, without a client secret/certificate bootstrap. Browser login works with that configuration. |
+| Actual login flow | A credential-free redirect inspection established `code id_token` / `form_post`. Enabling ID-token issuance repaired the observed AADSTS700054 failure; access-token issuance remains disabled. This was not a switch to implicit-only authentication. |
+| Main and non-admin guest | Both signed in successfully with the expected tenant/object identity and stable, distinct proof owners. Main and guest have principal-specific `openid profile email` consent; no tenant-wide consent, downstream Graph data scope or guest role elevation was added. |
+| Anonymous and forged requests | The bounded live sequence returned platform 401 for anonymous health/identity and forged main-principal headers without credentials. Initial 503s and retries are preserved, not hidden. |
+| Cookie attributes | The main cookie was observed as Secure, HttpOnly, SameSite=None, path `/`, with browser expiry Session. Browser Session expiry is not a measured server lifetime. |
+| Authenticated fixtures | Guest data and same-origin acknowledgement POST returned 200/application/json/no-store with the expected synthetic content and guest owner. Main native PNG displayed; the ordinary download returned 200/image/png/no-store and produced `020a-synthetic.png`. |
+| Cross-origin denial | After a fresh matching guest sign-in, the local native form POST produced Brave's HTTP ERROR 403. The Python `origin_rejected` JSON was not observed. Earlier Easy Auth rejection is consistent with Microsoft's documented CSRF protection, but the rejecting layer was not directly traced. |
+| Session expiry | Private GETs returned 401 at observed starts 346 seconds (guest) and 560 seconds (main) after their identity pages loaded. This is sufficient expiry evidence for the agreed learning scope, not an exact 300-second cutoff measurement. |
+
+The existing offline Origin test covers absent, null, foreign HTTPS,
+trailing-slash and HTTP Origin values. It complements the live native 403;
+the two edited-Origin browser requests were not performed and are not passed.
+The synthetic PNG is shared: these observations establish authenticated
+delivery, not isolation of real users' photos or projects.
+
+### Accepted limitations
+
+No specific gate 2 security failure was identified, but the following were
+not established live: clean logout, authenticated session survival across
+restart, guest-assignment removal/fresh sign-in rejection, an exact expiry
+boundary, and the omitted native-asset headers/sizes.
+Assignment-required admission and the five-minute fixed cookie are configured
+and read back; configuration is not relabelled as a removal/expiry experiment.
+Removing an app assignment need not revoke an existing cookie immediately.
+The intended policy permits it only until its original expiry, without
+indefinite renewal; composed gateway refresh enforcement remains unproven.
+
+The user accepted these gaps rather than authorizing more gate 2 browser
+forensics. A simple logout and basic refresh/expiry observations belong in
+the reduced gate 3 walkthrough. The elaborate assignment-removal exercise,
+exhaustive refresh-alias matrix and restart/session-survival experiment are
+not blocking requirements for this learning proof. Do not claim their
+outcomes or an exhaustive refresh-normalization guarantee.
+
+### Commit boundary and remaining preparation
+
+This is documentation of user acceptance, not a fabricated strict-checker pass.
+The existing execution manifest still has only gate 1 formally accepted:
+the authored acceptance checker requires observations that were not performed.
+After the user's commit, offline gate 3 preparation must align the checker
+and evidence examples with the approved limited scope before any gate 3
+execution. Missing observations must remain explicitly unproven.
+No code/checker change, manifest advancement, deployment, restart, assignment
+mutation or Git write was performed for this documentation closeout.
+
+The user requested reusable/temporary test UI code under
+`infra\proofs\020a`, not hidden session-only helpers. Existing proof UI should
+be improved before sign-in, with safe visible statuses/timings/headers and a
+grouped walkthrough rather than DevTools header editing. Two-worker
+experiments are skipped; retain maximum 1 and do not claim observed scale-out.
+Gate 3 preparation follows the commit; cloud execution remains separately
+approved.
+
+Current shared reservations are sign-in **7/12**, human API **19/80**,
+refresh **0/8**, delay **0/4**. Automated usage is gate 1 **12/20**, gate 2
+**7/30**, gate 3 **0/60**; failed/unused reservations are not refunded.
+The latest reviewed package binding remains
+`FED11261BB4A2ADF526E1F3317E21DC835677CD4CACD6E2DDED3FA1C8460885C`.
+No new cloud/billing query was made. The existing review window still ends
+**2026-12-01 11:29 UTC**; acceptance does not extend retention or authorize
+automatic teardown. The guest account, assignment and consent remain in place.
 
 ## Authorization and preservation
 
@@ -104,13 +162,14 @@ were changed; the existing staged content was not rewritten.
 
 | Gate | Execution / acceptance |
 |---|---|
-| 1: Functions hosting/storage/publishing | Infrastructure/readback and first publish succeeded. Health/identity passed; data 503 blocks gate acceptance. No corrective retry yet. |
-| 2: Secretless Easy Auth/admission | Not executed; no cloud acceptance. |
-| 3: Front Door/SWA/browser | Not executed; no cloud acceptance. |
+| 1: Functions hosting/storage/publishing | Executed and user-accepted with bounded-backoff/cost limitations; acceptance persisted. |
+| 2: Secretless Easy Auth/admission | Executed and user-accepted as the limited learning result above. Strict manifest acceptance awaits offline checker/evidence alignment after the user's commit. |
+| 3: Front Door/SWA/browser | Not executed. Reduced preparation follows the commit; two-worker experiments excluded. |
 
 Cloud fixture requests, sign-ins, refresh attempts, delayed invocations and
-deployments executed by this authoring pass: **zero**. No proof resources were
-created, so this pass incurred no proof-resource hosting charges.
+deployments executed by the original offline authoring pass: **zero**.
+That pass created no proof resources; separately approved later live work is
+recorded below and in the current closeout accounting above.
 The proposed spending/retention boundaries are not an enforced cloud hard cap
 or permission to deploy.
 
@@ -418,15 +477,409 @@ review deadline, **2026-12-01 10:26 UTC**. No extension, teardown, guest change,
 Entra mutation or later-gate execution was authorized or performed. Gate 2
 requires a separate explicit user trigger; 020a remains open.
 
+## Gate 2 setup and outputless-deployment blocker
+
+The user authorized automation up to ready to sign in, with modest extra
+running time if near billing limits. The existing USD10 review guardrail was
+retained; gate 2's normal 24-hour approval expires
+**2026-12-01 11:29 UTC**. No open-ended spending increase was inferred.
+
+Guarded gate 2 Preflight and ConfigureEntra succeeded. Only the proof-named
+registration, assignment-required service principal, federated credential and
+two approved app assignments were created. The accepted existing guest was
+not reinvited, reset, deleted or elevated; no client secret was created.
+
+Preview proposed only the existing proof app's authsettingsV2 child change,
+with five owned parent resources omitted by this child-only template.
+The actual Azure deployment succeeded, but script Apply then failed locally:
+`auth.bicep` has no outputs, while shared ingestion assumed an ARM `outputs`
+property. At that point the manifest remained stage 1 with gate 1 acceptance intact;
+the actual deployment must not be reset/adopted through a new run or replayed
+merely to repair bookkeeping.
+
+The focused code correction preserves hosting outputs for outputless gate 2
+and retains strict output handling for output-bearing gates. Four regressions
+cover stage advancement, preview consumption, preserved hosting outputs and
+missing-output rejection in gate 1. Full offline validation passed: 9
+PowerShell parses, 71 guards, 54 lifecycle checks, 28 forwarding checks,
+4 Bicep compilations, 18 Python and 11 Node tests. No dependency installation
+was needed.
+
+At that point the live manifest had not been rebound to the corrected package.
+Continuation required an explicit narrow reviewed transition, verifying the existing
+deployment/ownership and preserving gate 1 acceptance, history, counters and
+approval expiry. No readback/fixture/sign-in success is fabricated.
+Gate 2 fixture usage was 0/30; no browser sign-in or later gate had run.
+External evidence: `files\020a-gate2-outputless-deployment.json`.
+
+The user's new commit `a9764f4` is preserved. This correction and status update
+are unstaged; no Git writes were performed.
+
+## Gate 2 repaired and ready for browser sign-in
+
+The user approved the narrow outputless-deployment repair and continuation.
+The one-time repair verified the existing successful Azure auth deployment,
+exact parameters, owned inventory and effective gate 2 settings before binding
+the corrected package and recording the recovered Apply. It did not redeploy,
+rewrite accepted gate 1 evidence, reset counters or extend the approval expiry.
+The original failed Apply and pre-repair manifest snapshot remain preserved.
+Normal guarded Readback then passed at stage 2.
+
+Initial anonymous verification returned health 401 in 2,189 ms, then identity
+HTML 503 after 60,332 ms; the forged-header check was not dispatched.
+The user separately approved the same simple 503-only bounded backoff for all
+three existing gate 2 checks: at most three attempts per check, 10 then 20
+seconds between attempts, nine additional requests and 600 seconds maximum.
+Five focused offline cases passed before the live sequence.
+
+| Check | Initial response | Approved retry |
+|---|---|---|
+| Anonymous health | Expected platform 401, 2,118 ms. | Not needed. |
+| Anonymous identity | Platform HTML 503 after 60,352 ms. | After 10 seconds: expected platform 401, 519 ms. |
+| Identity with forged main-principal headers, no credentials | Platform HTML 503 after 60,309 ms. | After 10 seconds: expected platform 401, 434 ms. |
+
+The full existing Verify passed under the explicitly identified stabilization
+mode, consuming five requests in 143,986 ms. Gate 2 usage is now 7/30.
+Both observed 503s and the earlier failed Verify remain recorded. No
+authenticated request, login, refresh, restart, configuration change or
+later-gate execution occurred in this sequence.
+
+Safe external evidence: `files\020a-gate2-bounded-verify.json` and
+`files\020a-gate2-ready-to-sign-in.json`. The current package is SHA256
+`499CC26C44344B5A2843BA103FC003428227173FFA6981758E0B1B265B47D7C7`.
+Gate 1 acceptance retains its original package binding; only gate 1 is accepted.
+The gate 2 review deadline remains **2026-12-01 11:29 UTC**.
+
+Automated setup is ready for user-led browser checks on the direct Functions
+hostname. Actual secretless login/callback, cookie attributes, authenticated
+fixtures, guest admission, logout, restart and original expiry/removal behavior
+are still unproven. Gate 2 acceptance and gate 3 remain separate user decisions.
+No dependency installation or Git write was needed.
+
+## First main-account browser sign-in: registration/flow mismatch
+
+After the user requested the walkthrough, one sign-in and one identity fixture
+request were reserved through the normal HumanReserve action. The user opened
+the proof sign-in page in a private session. The callback returned 401 with
+`unsupported_response_type` / `AADSTS700054`: ID token issuance is not enabled
+for the application. The reported provider error timestamp is
+2026-11-30 11:45:55 UTC. The identity fixture was not reached; the unused API
+reservation is not refunded under the existing ledger rules.
+
+The authored directory registration explicitly disables ID token and access
+token issuance; gateway finalization repeats those settings. This explains the
+reported ID-token permission mismatch, but the error alone does not show the
+complete requested response type. Confirm the actual flow before correcting it:
+do not silently enable an ID-token-only implicit flow and claim the managed
+identity's secretless code exchange has been proven.
+
+This is a deterministic configuration failure, not the recurring platform 503.
+Do not retry it with backoff. No registration/settings mutation, new sign-in,
+guest test or gate acceptance followed. Focused repair and a counted browser
+retry require user review. Safe external evidence:
+`files\020a-gate2-first-main-signin.json`; no raw cookies, tokens, claims,
+callback query or sign-in trace/correlation identifiers were stored.
+
+## User-approved hybrid-login correction
+
+The user approved focused repair and one guided browser retry. A single
+credential-free login redirect inspection, without following the redirect,
+confirmed `response_type=code id_token` and `response_mode=form_post`, the
+expected proof client and direct callback. This consumed one further shared
+sign-in allowance (2/12 total); no credentials were sent and no redirect URL,
+nonce, cookies or tokens were retained. Thus the observed flow was already
+hybrid, not ID-token-only implicit.
+
+The registration's ID-token issuance flag was changed to true; access-token
+issuance remains false. Authoring now creates those settings, gate 3 callback
+replacement preserves them, and effective readback rejects the original
+disabled-ID-token configuration or enabled access-token issuance. Five focused
+regressions cover creation, gateway preservation and readback acceptance/
+rejection. Full offline validation passed: 9 PowerShell parses, 71 guards,
+59 lifecycle checks, 28 forwarding checks, 4 Bicep compilations, 18 Python
+and 11 Node tests. No dependencies were installed.
+
+The one-time live repair verified the exact owned registration, service
+principal, FIC and assignments before and after its single Graph PATCH.
+Live readback passed with unchanged runtime/storage, managed identity,
+five-minute cookie, token store off and admission restrictions. No resource
+deployment, app restart, secret creation, guest/account change or fixture
+request was needed. The reviewed manifest transition retains accepted gate 1
+evidence, every earlier failure, counters, stage 2 and the original gate 2
+approval expiry.
+
+Current package SHA256:
+`C5A50BF7D6A746EA9406D63CD742839488E029D3DDCB06519F8F4D9E27336F41`.
+Safe evidence: `files\020a-gate2-login-flow-before.json`,
+`files\020a-gate2-hybrid-login-repair.json` and the preserved
+`manifest.before-gate2-hybrid-login-repair.json`.
+The first successful main-account login is still pending its counted user
+retry; configuration readback is not browser acceptance or proof of completed
+secretless token exchange.
+
+## First post-repair browser attempt: guest selected, admin approval required
+
+The approved browser retry used one further sign-in and one identity-request
+reservation (shared totals: sign-in 3/12, human API 2/80 reserved). The user
+reported a "Need admin approval" screen and believes the private browser reused
+the earlier guest login without presenting an account chooser. Main-account
+authentication, identity output and cookie behavior have not been established.
+
+Resolve browser-session isolation before another counted main-account attempt:
+private windows in the same browser can share an existing sign-in session.
+The admin-approval prompt is a separate consent observation, not proof that
+changing browser accounts will remove it. Do not grant consent, add API
+permissions or change tenant consent policy without reviewing the request.
+No further browser attempt, permission grant or cloud configuration change
+was made in response to this observation.
+
+## Isolated main-account browser sign-in succeeded
+
+The user confirmed a fresh isolated main-account attempt, accepted the
+"Permissions requested" prompt themselves, and reached the identity fixture.
+Its returned tenant/object identity matches the approved main account and its
+owner matches the deterministic proof owner key. No raw principal headers,
+cookies or tokens were supplied or stored. The consent screen's exact scopes
+and any tenant-wide consent selection have not been reviewed; do not infer
+guest consent or broader permission approval from this main-account result.
+
+Shared reservations are now sign-in 4/12 and human API 3/80; these include
+failed attempts and the credential-free flow inspection. Main login/callback
+has succeeded, but cookie attributes, authenticated fixtures, guest behavior,
+logout, restart and bounded expiry/removal remain unproven. No gate acceptance
+or later-gate execution follows automatically.
+
+## Main-account cookie attributes
+
+The user inspected the proof-domain AppServiceAuthSession cookie in Brave
+(Chromium). Path is `/`, Secure and HttpOnly are checked, SameSite is None,
+and browser expiry is Session. No cookie value was supplied or stored.
+These attributes are observed passes; Session is not a measured five-minute
+server lifetime. Original server expiry still needs an actual timed access
+check rather than copying 300 seconds from configuration into acceptance.
+
+## Main data request after the session window
+
+The next single reserved authenticated data request returned 401. A local-only
+browser Resource Timing inspection showed that it began 560 seconds after the
+identity page loaded. No diagnostic network request or cookie export was needed.
+This is consistent with session expiry, not evidence of a data-handler failure;
+it does not establish the precise five-minute cutoff.
+
+Human API reservations are now 4/80. The user approved one fresh main-account
+sign-in followed by grouped data/image/download checks to avoid consuming the
+short session in intervening chat exchanges. Those checks remain pending.
+
+## Grouped main-account data, image and download observations
+
+The user completed the fresh main sign-in and reported the expected identity
+and stable owner. Data contained the synthetic-only label/items and matching
+owner. The native image returned 200/image/png and displayed a small blue
+shape. The normal link downloaded `020a-synthetic.png`, returning
+200/image/png/no-store. No cookie/token URL or cookie export was used.
+
+Data content-type/no-store, image no-store/exact payload size and download
+Content-Disposition still need explicit header observations; do not infer
+these checks from source constants or the image's visual size. Cookie expiry,
+CSRF, guest behavior, logout and restart remain pending.
+Shared reservations are now sign-in 5/12 and human API 8/80.
+
+## POST expired; retained-log and guest-consent preparation
+
+The separately reserved POST returned 401 after the user reported running out
+of session time. No successful action/CSRF result is claimed. The user could
+not recover the earlier missing headers because Preserve log was not enabled.
+Those header/size criteria remain unverified, not assumed correct.
+Human API reservations are now 9/80; sign-in remains 5/12.
+
+The next short pass must enable Preserve log before sign-in, issue its requests
+first and inspect retained headers afterward. The user subsequently confirmed
+that Brave offers Edit and Resend for the action request. This permits actual
+missing/wrong-Origin checks without new tooling, but an expired session would
+give 401 rather than establish the required 403 CSRF rejection.
+
+Read-only inspection of this proof app's existing consent found exactly the
+standard `openid`, `profile`, `email` scopes, consentType Principal for the
+main account only. No declared resource permissions or downstream Graph API
+scopes were added. Guest consent is not present, consistent with the earlier
+admin-approval screen. No new sign-in or permission grant was made during
+inspection. Safe evidence: `files\020a-gate2-consent-readback.json`.
+
+## User-approved guest-specific OpenID consent
+
+The user approved consent for the existing guest and the fresh browser pass.
+A single Graph grant was created for consentType Principal, exactly that guest,
+exactly the owned proof enterprise app and the same `openid profile email`
+scope set previously granted for the main account. Its owned ID was recorded
+immediately in the external manifest; the pre-change manifest was preserved.
+The exact grant and existing directory inventory were read back successfully.
+
+No tenant-wide consent, tenant policy change, User.Read/data-access scope,
+declared API permission, guest/account mutation, role elevation or assignment
+change was made. No browser sign-in was performed by this consent action.
+Package binding and accepted gate 1 evidence are unchanged.
+Safe evidence: `files\020a-gate2-guest-oidc-consent.json`.
+
+The standard OpenID scope consent is represented by Microsoft's identity
+resource in Graph; it is not downstream Graph data access. The proof now has
+principal-specific identity consent for the main account and guest. Successful
+guest sign-in still needs its actual browser observation.
+
+## Guest login, data, valid POST and expiry observations
+
+The user completed guest sign-in after the guest-specific consent grant.
+Returned identity matches the approved guest; its deterministic owner matches
+the expected guest key and differs from the main account's. Guest data returned
+200, application/json, no-store with the expected synthetic label/items and
+matching guest owner. The valid same-origin POST returned
+200, application/json, no-store with synthetic/acknowledged true and that owner.
+
+The subsequent reserved expiry GET returned 401, starting 346 seconds after
+the identity page loaded, with no refresh or new sign-in reported. This
+establishes rejection at that observed time, not a precise 300-second cutoff.
+Image/download details and both edited-Origin outcomes were not included in
+the report; they remain pending confirmation from retained logs or unperformed.
+Do not replay with the expired cookie and call 401 a passed CSRF rejection.
+
+Shared reservations are now sign-in 6/12 and human API 17/80, including all
+eight reserved guest requests whether performed or not. Gate 2 is not accepted.
+
+## Browser walkthrough checkpoint: remaining evidence not supplied
+
+The user skipped the follow-up fields for image/download metadata and both
+edited-Origin results. These remain unverified; skipped fields are not passed
+criteria or approval to waive them. No further request or cloud mutation was
+made in response, and gate 2 was not accepted.
+
+Confirmed so far: main and guest login with distinct correct owners; main
+Secure/HttpOnly/SameSite=None cookie attributes; guest JSON/no-store private
+data and valid same-origin POST; main native PNG/download behavior; rejected
+access at the observed post-expiry times. Still pending: explicit native asset
+metadata/size, missing/wrong-Origin 403 evidence, controlled original expiry,
+logout, restart and guest-assignment removal/fresh rejection/restoration.
+Refresh enforcement remains reserved for gate 3 as already specified.
+
+The owned proof resources and existing guest remain retained within the
+original gate 2 review window, ending **2026-12-01 11:29 UTC**. No automatic
+teardown, retention extension, gate 3 or real-application integration occurred.
+Shared reservations remain sign-in 6/12 and human API 17/80; automated gate 2
+usage is 7/30. Only gate 1 is accepted.
+
+## User-approved simpler CSRF evidence path
+
+The user clarified that the edited-Origin requests were not made because
+clearing Origin in DevTools was unclear, and asked what they establish and how
+to keep moving. They approved replacing manual header editing with one local
+HTML page/button: a native cross-origin form POST while signed in, requiring
+403/`origin_rejected`. This explicitly revises gate 2's evidence path, not the
+server defense or the required real authenticated rejection.
+
+The existing live same-origin JSON POST remains the positive control. Existing
+offline `test_post_exact_origin_and_json` covers missing, null, incorrect HTTPS,
+trailing-slash and HTTP Origin values. The two unperformed edited cases are
+not retrospectively passed. A local-file form has an opaque/untrusted origin;
+because the handler checks origin before content type, 401 or 415 would not
+satisfy the revised live check.
+
+The session-only page `files\020a-cross-origin-check.html` uses a normal form
+and a user-clicked sign-in link. It has no scripts, automatic requests, polling,
+cookie/token access, exported credentials or newly deployed resource. The
+reviewed package documentation and brief describe this revised gate 2 scope.
+Actual cross-origin rejection remains pending the user's button click.
+
+Preparation is complete: the existing Origin regression passed offline,
+including absent/null/incorrect-Origin rejection, and the page was checked for
+one fixed-target, manually submitted form with no scripts or automatic-resource
+loads. No deployment, cloud mutation or dependency installation was performed.
+The documentation-only reviewed package binding is now
+`D4CF938EB46F95182BD4CAD2CB86CAE1A33B3AADEFE185158B4C3599F7CD4216`.
+The one-time local update verified that only the package README changed from
+the preceding binding, and preserved accepted gate 1, target/outputs, directory
+ownership/consent, counters and the original review expiry. Its manifest
+snapshot is `manifest.before-simple-csrf-scope.json`.
+
+One further guest sign-in plus two API requests (identity and the form POST)
+are reserved. Shared reservations are now sign-in **7/12**, human API
+**19/80**, refresh **0/8**, delay **0/4**. Automated usage remains gate 1
+**12/20** and gate 2 **7/30**. These reservations do not record browser success
+or grant gate 2 acceptance.
+
+### Native cross-origin browser result
+
+The user confirmed the fresh guest identity matched and reported the native
+form result in Brave: "Access to
+p020a-7c9e2a4f80b1-func.azurewebsites.net was denied. You don't have
+authorization to view this page. HTTP ERROR 403." This establishes the live
+cross-origin POST was rejected with 403; the fixture's
+`{"error":"origin_rejected"}` body was **not observed**. No repeat request was
+made, and the browser's exact Origin/Cookie headers were not inspected.
+
+[Microsoft's Easy Auth documentation](https://learn.microsoft.com/en-us/azure/app-service/overview-authentication-authorization#mitigation-of-cross-site-request-forgery)
+states that cookie-authenticated browser POSTs with unapproved/missing
+Origin/Referer and no approved CORS origin are automatically rejected.
+The configured redirect allowlist contains only the proof HTTPS origin, not
+the local file. The result is consistent with this earlier platform rejection;
+the rejecting layer was not directly traced and Python execution is not
+claimed. This is not evidence that Brave hid a known JSON response.
+
+The initial requirement for the Python error body was unnecessarily specific
+about which layer should reject the request. The brief and package guide now
+distinguish a real platform-boundary 403 from the Python JSON rejection.
+Together with the prior successful same-origin JSON POST and the existing
+offline exact-Origin cases, the native 403 supplies the requested live
+cross-origin denial evidence without weakening platform controls or pretending
+the edited-Origin requests ran. Gate 2 is still not accepted: remaining
+logout/restart/admission-removal and expiry evidence is separate.
+
+The safe observation is preserved as
+`files\020a-gate2-cross-origin-browser-observation.json`.
+
+The README-only clarification was reviewed/rebound locally to
+`FED11261BB4A2ADF526E1F3317E21DC835677CD4CACD6E2DDED3FA1C8460885C`,
+with `manifest.before-native-403-clarification.json` preserved. Target/outputs,
+directory/consent, accepted gate 1, counters and the original expiry were
+verified unchanged. No cloud request or mutation was dispatched.
+
+The user declined the proposed next coordinated restart/expiry,
+guest-assignment removal/restoration and logout pass. Those steps are paused;
+no approval for their proposed mutations was granted and none was dispatched.
+The guest account, assignment and consent remain in place. Gate 2 remains
+unaccepted.
+
+## Repeated 503 observations and handling
+
+The user asked that recurring 503s be treated as a learning opportunity, not a
+fresh surprise on each check. The observed pattern is approximately 60 seconds
+of platform HTML 503 followed by a quick expected response after a bounded
+backoff. It recurred after deployment and later checks, including when a prior
+health invocation had succeeded. A specific cold-start or deployment-completion
+cause has not been established; these are hypotheses, not accepted facts.
+
+For checks covered by the approved retry policy, an initial 503 is an
+intermediate observation: retain it, apply the approved 10/20-second backoff,
+and assess the complete bounded sequence. Do not pause to reauthorize each
+attempt within that policy. Escalate after exhaustion, a transport failure or
+an unexpected non-503 outcome; never hide an incorrect authentication result.
+
+This learned handling applies to the approved anonymous/read-only proof checks,
+not automatic sign-in retries or blind replay of state-changing operations.
+Any eventual real-application retry policy must distinguish safe reads from
+mutations and preserve error visibility. No root-cause claim or production retry
+implementation follows from the proof's successful retries.
+
 ## Remaining proof decisions
 
-Gate 1 is accepted with its bounded-backoff and cost/retention limitations.
-Direct secretless bootstrap, proxy callbacks and cookie attributes, bounded
-refresh/removal behavior, negative ingress/CSRF cases and observed scale-out
-remain live proof requirements. Neither a compiled template nor configured
-scale limit is evidence that those criteria passed.
+Gates 1 and 2 are user-accepted with their recorded limitations. Gate 2's strict
+manifest/checker alignment remains offline work after the user's commit, not
+permission to claim the omitted observations.
 
-The original authoring pass created nothing; the later gate 1 deployment has
-resources to retain or explicitly tear down. Later execution requires reviewed
-corrective tests and user-triggered gates. 020a itself
-remains open pending evidence review and a user go/change/stop decision.
+The reduced gate 3 still needs actual gateway callback/path forwarding,
+protected JSON/image/download delivery, cache controls, denial of both direct
+origins, a valid POST/cross-origin defense, a simple logout, basic
+refresh/expiry observations and one 60-second response. No two-worker
+experiment is required or authorized. Broader removal/restart/refresh-alias
+claims remain unproven unless separately tested.
+
+Existing proof resources require explicit retention/teardown decisions within
+the unchanged review window. 020a remains open until gateway evidence review
+and a user go/change/stop decision; real-application integration is separate.

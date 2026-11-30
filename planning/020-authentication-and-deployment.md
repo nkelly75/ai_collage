@@ -1,21 +1,15 @@
 # 020: Authentication and deployment
 
-**Status:** Initial parent tracker recorded on 2026-11-29 at the user's request.
-The user approved [020a's](020a-hosting-and-authentication-proof.md) bounded
-offline authoring pass on 2026-11-30, explicitly excluding its user-triggered
-deployment gates. Authoring is complete and offline verified. The user then
-authorized gate 1 through read-only preflight only; [results](020a_results.md)
-record the completed guarded preflight and subsequently approved gate 1
-deployment and targeted repairs. Infrastructure/readback and first publishing
-succeeded; a separately approved data-only retry passed after an initial 503.
-Approved republish/restart succeeded, but post-restart identity returned 503
-before a manual retry passed.
-The separately approved bounded 503-backoff sequence then passed full
-verification, preserving initial failures. Actual host v4 and a cost/retention
-review are recorded; the user accepted gate 1 on 2026-11-30 with its limitations.
-Further testing,
-Entra changes, later gates and application integration
-remain separately gated.
+**Status:** [020a](020a-hosting-and-authentication-proof.md) gates 1 and 2 are
+user-accepted with limitations. The
+[gate 2 closeout](020a_results.md#gate-2-closeout-user-accepted-learning-result)
+records what was demonstrated and the user's acceptance of unperformed checks,
+without treating them as passes. The strict gate 2 checker/manifest still needs
+offline alignment with that revised scope.
+The user will commit gate 2 progress before reduced gate 3 preparation.
+Two-worker experiments are excluded; reusable test UI belongs under
+`infra\proofs\020a`. Gate 3 cloud execution and real-application integration
+remain separately gated. The parent phase is not complete.
 
 ## Goal and prerequisites
 
@@ -53,7 +47,7 @@ feasibility must be established before real application integration.
 | Stage | Intended outcome | Current gate/status |
 |---|---|---|
 | Design and proof planning | Maintain the living design; select exact hosting/proof scope and spending boundaries. | 020a drafted with agreed direction and proposed configuration/limits for review. |
-| [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | Gate 1 accepted with bounded 503-backoff and cost/retention limitations; [results](020a_results.md) preserve evidence. Gates 2/3 remain unstarted and separately triggered. |
+| [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | Gates 1 and 2 user-accepted with limitations. [Closeout](020a_results.md#gate-2-closeout-user-accepted-learning-result); checker alignment and reduced gate 3 preparation follow the user's commit. No two-worker experiments. |
 | Application authentication/ownership integration | Replace the fixed development owner with verified request-specific ownership; add admission, session UX, CSRF protection and deployment bypass rejection across the real workflow. | Requires proof results, a go/change/stop decision and separate implementation brief approval. |
 | Private pilot deployment and acceptance | Deploy repeatably with managed identity and operational controls; verify main account, separate non-admin guest and cross-user project isolation before inviting Emma. | Separately scoped and approved after integration readiness; numbering remains open. |
 | Hosted measurement and optional follow-up | Measure the deployed workflow and consider evidence-driven performance changes. | Separate approval; not a prerequisite for the isolated proof and does not reopen 019. |
@@ -110,7 +104,8 @@ and unused historical service allowances are not permission for new work.
 ## Acceptance and results
 
 Each stage needs its own measurable criteria, evidence and user acceptance.
-The isolated package has [offline authoring results](020a_results.md), not
-hosted proof or application-integration results. Parent completion requires
+The isolated package has [offline and live gate results](020a_results.md),
+including user-accepted hosting/direct authentication, not a completed gateway
+or application-integration result. Parent completion requires
 explicitly agreed outcomes and closeout; maintaining a design document or
 proving login alone does not establish authenticated deployment readiness.

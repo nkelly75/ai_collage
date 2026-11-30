@@ -1,19 +1,14 @@
 # 020a: Isolated hosting and authentication proof
 
-**Status:** Specification drafted on 2026-11-29; the user approved its bounded
-offline authoring pass on 2026-11-30, explicitly excluding the user-triggered
-deployment gates. Authoring is complete and offline verified. On 2026-11-30 the
-user separately authorized gate 1 through read-only preflight only.
-The guarded preflight completed with the confirmed target. The user then
-approved gate 1 deployment and targeted repairs; infrastructure/readback and
-first publishing succeeded. A separately approved data-only retry passed after
-an initial 503. The subsequent approved republish/restart and readback succeeded,
-but post-restart identity returned 503 before a manual retry passed. The later
-user-approved bounded 503-backoff sequence passed all three checks, retaining
-the initial failures. Actual host v4 is observed; cost/retention review is
-recorded. The user accepted gate 1 on 2026-11-30 with these limitations; see the results.
-Entra changes, later gates and real application integration remain unapproved;
-later proof gates are unstarted. Necessary Python/npm dependency work for the
+**Status:** Gates 1 and 2 are user-accepted with recorded limitations.
+The user agreed to gate 2's bounded learning closeout on 2026-11-30 rather
+than continuing the exhaustive browser checklist; see the
+[closeout and evidence](020a_results.md#gate-2-closeout-user-accepted-learning-result).
+The strict execution checker/manifest has not yet been aligned with that
+revised acceptance. Document gate 2 first, wait for the user's commit, then
+prepare the reduced gate 3 offline. Two-worker experiments are excluded.
+Gate 3 cloud execution and real-application integration remain separately gated.
+Necessary Python/npm dependency work for the
 remaining proof steps is separately approved as described below.
 
 The [020 parent](020-authentication-and-deployment.md) owns phase status,
@@ -67,6 +62,13 @@ Ordinary authoring corrections can remain within approved scope. A live failure
 requiring another plan, larger instance, secret, broader permission, new service
 or exceeded allowance returns for discussion; do not silently fall back.
 Later gates can be revised from actual evidence without rewriting passed results.
+
+Recurring platform 503s are an expected transient candidate in this proof.
+Within a separately approved bounded retry sequence, record the initial failure
+and finish that sequence rather than treating each 503 as a new blocker.
+Escalate when the cap is exhausted or a transport/unexpected non-503 outcome
+occurs. This is handling learned from observations, not proof of cold starts
+or permission to replay authenticated/state-changing operations.
 
 ## Isolated package and configuration
 
@@ -210,10 +212,41 @@ logout. Repeat after a host restart. Test missing/forged principal headers,
 malformed identity and CSRF rejection through the actual platform boundary.
 Offline header decoding tests do not establish this trust.
 
+The user approved a simpler gate 2 CSRF evidence path during the walkthrough:
+retain the live successful same-origin JSON POST, then use a manually submitted
+form from an external local HTML file while freshly signed in to obtain a real
+403 at the platform boundary. A local file has an opaque/untrusted origin.
+Easy Auth can reject cookie-authenticated browser POSTs from untrusted origins
+before Python, so a plain browser 403 need not include fixture JSON. Record
+that distinction; do not claim the Python `origin_rejected` response was
+observed unless it was. Do not relax the CORS/redirect allowlists to force the
+request through the platform defense.
+The fixture also checks origin before form content type, so 415 is not a pass.
+The existing offline tests cover absent, null and incorrect HTTPS Origin values;
+do not claim that both manual header-editing cases were observed live.
+The local page has no scripts, automatic requests, cookie export or resources
+to deploy. A 401 is not an authenticated CSRF pass.
+
 Record session/refresh observations, shortened expiry settings and admission
 removal behavior. A prerequisite failure stops gateway deployment. If final
 gateway controls are needed to complete the bounded refresh policy, mark that
 criterion pending for gate 3 rather than declaring it passed.
+
+#### User-approved gate 2 closeout amendment
+
+The user accepted the observed secretless main/guest login, authenticated
+fixtures, anonymous/forged rejection, cookie attributes, native cross-origin
+403 and observed post-session 401s as sufficient for this learning gate.
+The expiry observations do not prove an exact 300-second cutoff.
+Logout, authenticated restart/session survival, assignment removal/fresh
+rejection and omitted native-asset metadata remain unperformed, not passed.
+This amendment supersedes the earlier exhaustive gate 2 checklist as a
+closeout requirement. Preserve its historical evidence and limitations.
+
+Align the authored acceptance checker/evidence examples during the next
+offline preparation, after the user's commit; do not invent observations to
+advance the manifest. No additional gate 2 live experiments are required.
+Retain a simple logout and basic refresh/expiry check in gate 3.
 
 ### Gate 3: Front Door, SWA and browser acceptance
 
@@ -243,19 +276,29 @@ into successful HTML. Configure health probes deliberately: a protected route
 returning 401 is not an origin outage; any public probe exception must be
 explicitly listed, return only a constant and expose no identity/data.
 
-Pass requires the ordinary user-led gateway browser flow, private `<img>` and
-download requests, correct JSON/error content types, CSRF rejection, logout,
-expiry/removal/refresh outcomes and the 60-second response beyond SWA's limit.
+The user-approved reduced pass requires the ordinary user-led gateway browser
+flow, private `<img>` and download requests, correct JSON/error content types,
+CSRF protection, a simple logout, basic refresh/expiry observations and the
+60-second response beyond SWA's limit.
 Use separate profiles for main and non-admin guest, and an anonymous/unadmitted
 profile for negative cases. Identity-labelled JSON and private responses must
 not leak through caching or retained UI state. The shared synthetic PNG tests authenticated delivery, not
 per-user asset ownership.
 
-Restart the host and verify sessions/claims remain correct without process
-memory. Separately trigger the bounded two-instance test, read back its setting
-and record observed instance evidence. If two workers cannot be observed within
-the allowance, report scale-out as unproven, not passed. Restore maximum 1.
-Do not infer multi-instance correctness from merely configuring a limit.
+Two-worker experiments are explicitly skipped by the user. Retain maximum 1;
+do not run ScaleTwo/ObserveScale or claim multi-instance correctness.
+The elaborate assignment-removal exercise, restart/session-survival test and
+exhaustive refresh-alias matrix are not blocking requirements for this reduced
+learning proof. Record them as unproven, not successful, and do not claim an
+exhaustive renewal/URL-normalization guarantee.
+
+Before deploying, improve the existing `infra\proofs\020a\ui` so the grouped
+walkthrough shows safe statuses, timings and relevant headers directly,
+without DevTools header editing. Keep reusable/temporary test UI code under
+`infra\proofs\020a`; private manifests/evidence and generated configuration
+remain external. Align the authored stricter checker/examples before cloud
+execution. Preparation follows the user's gate 2 commit; this scope amendment
+does not itself authorize provisioning, publishing or broader service limits.
 
 ## Offline verification and evidence
 

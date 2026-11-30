@@ -142,6 +142,27 @@ Check ($script:State.outputs.appId -is [string] -and $script:State.outputs.appId
 Check ($script:State.outputs.appHost -eq 'p020a-abcdef123456-func.azurewebsites.net') 'Nested module hostname must be unwrapped before fixture dispatch.'
 Check (-not $script:State.outputs.ContainsKey('ownedIds') -and (Get-ArmUrl $script:State.outputs.appId).Contains($siteId)) 'Typed output decoding must preserve separate ownership inventory and permit scoped readback.'
 
+function Wait-ProofDeployment {
+    param([string]$Scope,[string]$Name)
+    return @{ properties = @{ provisioningState = 'Succeeded' } }
+}
+$script:State.previews = @{ '2' = @{
+    utc = [DateTime]::UtcNow.ToString('o'); hash = $script:State.packageHash
+    topIds = @(); allIds = @($authId)
+} }
+$hostingOutputs = $script:State.outputs.Clone()
+Invoke-Deployment 2 -Deploy
+Check ($script:State.stage -eq 2) 'Successful auth-only deployment without outputs must advance gate 2.'
+Check (-not $script:State.previews.ContainsKey('2')) 'Successful auth-only deployment must consume its preview.'
+Check ($script:State.outputs.Count -eq $hostingOutputs.Count -and
+    $script:State.outputs.appId -eq $hostingOutputs.appId -and
+    $script:State.outputs.appHost -eq $hostingOutputs.appHost) 'Auth-only deployment must preserve hosting outputs.'
+$script:State.previews['1'] = @{
+    utc = [DateTime]::UtcNow.ToString('o'); hash = $script:State.packageHash
+    topIds = @($siteId); allIds = @($siteId)
+}
+Reject { Invoke-Deployment 1 -Deploy }
+
 # Full effective readback with no deprecated app setting or FTP site property.
 $script:Target.operatorIpv4 = '8.8.8.8/32'
 $hostIdentityId = "$base/providers/Microsoft.ManagedIdentity/userAssignedIdentities/p020a-abcdef123456-host"
@@ -166,7 +187,11 @@ $runtimeConfig = @{ properties = @{
 function Invoke-Rest {
     param([string]$Method,[string]$Url,[object]$Body)
     $script:externalCalls++
-    if ($Url.Contains('/config/appsettings/list')) { return @{ properties = @{ AzureWebJobsStorage__credential = 'managedidentity'; AzureWebJobsStorage__clientId = 'host-client' } } }
+    if ($Url.Contains('/config/appsettings/list')) { return @{ properties = @{
+        AzureWebJobsStorage__credential = 'managedidentity'; AzureWebJobsStorage__clientId = 'host-client'
+        OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID = 'auth-client'
+    } } }
+    if ($Url.Contains('/config/authsettingsV2')) { return $runtimeAuth }
     if ($Url.Contains('/config/web')) { return $runtimeConfig }
     if ($Url.Contains('/basicPublishingCredentialsPolicies/')) { return @{ properties = @{ allow = $false } } }
     if ($Url.Contains('/storageAccounts/')) { return @{ properties = @{ allowSharedKeyAccess = $false; allowBlobPublicAccess = $false } } }
@@ -192,4 +217,69 @@ Reject { Read-EffectiveSettings 1 '3.100.0.0' }
 Check ($script:externalCalls -eq 0) 'Invalid host metadata must fail locally before readback.'
 $runtimeConfig.properties.ipSecurityRestrictions += @{ ipAddress = '8.8.4.4/32'; action = 'Allow' }
 Reject { Read-EffectiveSettings 1 }
+
+$runtimeConfig.properties.ipSecurityRestrictions = $runtimeConfig.properties.ipSecurityRestrictions[0..1]
+$script:Target.mainUserId = 'main-user'
+$script:Target.guestUserId = 'guest-user'
+$script:State.outputs.authClientId = 'auth-client'
+$runtimeAuth = @{ properties = @{
+    platform = @{ enabled = $true }
+    globalValidation = @{ requireAuthentication = $true; unauthenticatedClientAction = 'Return401'; excludedPaths = @() }
+    login = @{
+        cookieExpiration = @{ convention = 'FixedTime'; timeToExpiration = '00:05:00' }
+        tokenStore = @{ tokenRefreshExtensionHours = 0; enabled = $false }
+    }
+    identityProviders = @{ azureActiveDirectory = @{
+        registration = @{
+            clientSecretSettingName = 'OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID'
+            openIdIssuer = "https://login.microsoftonline.com/$($script:Target.tenantId)/v2.0"
+        }
+        validation = @{ defaultAuthorizationPolicy = @{ allowedPrincipals = @{ identities = @('main-user','guest-user') } } }
+        login = @{ loginParameters = @('scope=openid profile email') }
+    } }
+} }
+$app.web = @{ implicitGrantSettings = @{ enableIdTokenIssuance = $true; enableAccessTokenIssuance = $false } }
+function Assert-DirectoryOwned { return $app }
+$null = Read-EffectiveSettings 2
+Check $true 'Correct ID-token-only registration settings must permit gate 2 readback.'
+$app.web.implicitGrantSettings.enableIdTokenIssuance = $false
+Reject { Read-EffectiveSettings 2 }
+$app.web.implicitGrantSettings.enableIdTokenIssuance = $true
+$app.web.implicitGrantSettings.enableAccessTokenIssuance = $true
+Reject { Read-EffectiveSettings 2 }
+$app.web.implicitGrantSettings.enableAccessTokenIssuance = $false
+
+function Assert-Users {}
+function Set-ProofAssignment { param([string]$UserId) }
+function Invoke-Rest {
+    param([string]$Method,[string]$Url,[object]$Body)
+    if ($Method -eq 'GET' -and $Url.Contains('/applications?')) { return @{ value = @() } }
+    if ($Method -eq 'POST' -and $Url -eq 'https://graph.microsoft.com/v1.0/applications') {
+        $script:createdWeb = $Body.web
+        return $app
+    }
+    if ($Method -eq 'POST' -and $Url -eq 'https://graph.microsoft.com/v1.0/servicePrincipals') { return $sp }
+    if ($Method -eq 'POST' -and $Url.Contains('/federatedIdentityCredentials')) { return @{ id = 'created-fic' } }
+    if ($Method -eq 'PATCH' -and $Url.Contains('graph.microsoft.com/v1.0/applications/')) {
+        $script:patchedWeb = $Body.web
+        return @{}
+    }
+    if ($Method -eq 'PATCH' -and $Url.Contains('/sites/')) { return @{} }
+    throw "Unexpected MOCK hybrid-flow operation: $Method $Url"
+}
+$script:State.directory = @{}
+$script:State.outputs.appHost = 'proof.invalid'
+Initialize-Directory
+Check ($script:createdWeb.implicitGrantSettings.enableIdTokenIssuance -eq $true -and
+    $script:createdWeb.implicitGrantSettings.enableAccessTokenIssuance -eq $false -and
+    $script:createdWeb.redirectUris[0] -eq 'https://proof.invalid/.auth/login/aad/callback') 'New direct registration must allow hybrid ID tokens, not implicit access tokens.'
+function Update-AppSettings { param([hashtable]$Updates) }
+function Invoke-Az { param([string[]]$Arguments); return @{} }
+$script:State.outputs.gatewayHost = 'gateway.invalid'
+$script:State.outputs.frontDoorId = 'offline-frontdoor'
+Set-FinalGateway
+Check ($script:patchedWeb.implicitGrantSettings.enableIdTokenIssuance -eq $true -and
+    $script:patchedWeb.implicitGrantSettings.enableAccessTokenIssuance -eq $false -and
+    $script:patchedWeb.redirectUris.Count -eq 1 -and
+    $script:patchedWeb.redirectUris[0] -eq 'https://gateway.invalid/.auth/login/aad/callback') 'Gateway callback replacement must retain hybrid ID-token issuance.'
 Write-Host "Offline lifecycle regressions: $checks passed; only mocked cloud calls."

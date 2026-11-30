@@ -2,11 +2,15 @@
 
 **Status:** Initial design direction recorded on 2026-11-29. This document
 describes proposed deployment behavior, not an implemented or verified service.
-The isolated proof package is authored and offline verified. Separately approved
-gate 1 hosting is deployed/published and user-accepted with limitations; [results](planning/020a_results.md)
-record repeated initial private-endpoint 503s and full verification passing with
-user-approved bounded backoff, alongside actual host-version and cost/retention observations.
-Authentication/gateway trials remain unstarted.
+The isolated proof's hosting and direct-host authentication gates are
+user-accepted with limitations; the
+[gate 2 closeout](planning/020a_results.md#gate-2-closeout-user-accepted-learning-result)
+records secretless main/guest login, authenticated fixtures, cookie attributes,
+cross-origin denial and observed expiry, alongside unperformed checks.
+The strict checker/manifest has not yet been aligned with the accepted limited
+scope. Reduced gateway proof preparation follows the user's gate 2 commit;
+two-worker experiments are excluded. Final gateway compatibility and real
+application authentication/ownership remain unimplemented or unverified.
 Authoring approval alone is not approval to provision
 resources, change Entra configuration or execute live tests.
 
@@ -144,6 +148,11 @@ Removing admission blocks new sign-ins, while an already authenticated session
 may remain usable until its original expiry. This does not require immediate
 cookie invalidation, but refresh must not extend removed users' access
 indefinitely. Production lifetime and exact enforcement remain unproven.
+
+OpenID consent is separate from admission/assignment. In the isolated proof,
+the main account consented to `openid profile email`, and the user subsequently
+approved those same identity scopes for the guest only. No tenant consent policy
+or downstream Graph data scope was added; see [020a results](planning/020a_results.md).
 
 ## Automation and lifecycle
 
