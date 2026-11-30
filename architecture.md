@@ -14,6 +14,8 @@ in the application. Separate [020a proof tooling](infra/proofs/020a/README.md)
 contains synthetic Functions/UI and guarded infrastructure scripts, not a
 second collage implementation. It imports no collage packages and connects
 neither to application data nor Foundry; deployment remains user-triggered.
+Its static proof UI is published with a proof-local, package-pinned official
+SWA CLI; this tooling is not an application dependency.
 
 ## Packages and adapters
 

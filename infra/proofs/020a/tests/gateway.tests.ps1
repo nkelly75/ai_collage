@@ -80,6 +80,9 @@ function Model-Forward {
 }
 
 $functionsId = @($rules[0].properties.actions | Where-Object { $_.name -eq 'RouteConfigurationOverride' })[0].parameters.originGroupOverride.originGroup.id
+foreach ($rule in @($rules | Where-Object { @($_.properties.actions | Where-Object { $_.name -eq 'RouteConfigurationOverride' }).Count })) {
+    Check (@($rule.dependsOn | Where-Object { $_ -match "originGroups/origins.*'functions'" }).Count -eq 1) 'Origin-override rule must wait for its enabled Functions origin, not just the origin group.'
+}
 foreach ($path in @('/api/proof/data','/api/proof/image','/api/proof/download','/.auth/login/aad/callback','/.auth/logout')) {
     $result = Model-Forward $path
     Check ($result.path -ceq $path) "Ordinary path stripped/rewritten: $path -> $($result.path)"

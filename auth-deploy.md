@@ -2,15 +2,20 @@
 
 **Status:** Initial design direction recorded on 2026-11-29. This document
 describes proposed deployment behavior, not an implemented or verified service.
-The isolated proof's hosting and direct-host authentication gates are
-user-accepted with limitations; the
+The isolated proof's hosting, direct-host authentication and gateway gates are
+user-accepted as a successful bounded proof with limitations; the
 [gate 2 closeout](planning/020a_results.md#gate-2-closeout-user-accepted-learning-result)
 records secretless main/guest login, authenticated fixtures, cookie attributes,
 cross-origin denial and observed expiry, alongside unperformed checks.
-The strict checker/manifest has not yet been aligned with the accepted limited
-scope. Reduced gateway proof preparation follows the user's gate 2 commit;
-two-worker experiments are excluded. Final gateway compatibility and real
-application authentication/ownership remain unimplemented or unverified.
+The checker/manifest now records the accepted limited scope.
+[Reduced gateway preparation](planning/020a_results.md#gate-3-preparation-completed-offline)
+is complete; the user-triggered [gateway execution](planning/020a_results.md#latest-gate-3-browser-results-2026-11-30)
+has deployed/finalized the proof and passed automated negative boundaries
+using a pinned, proof-local official SWA CLI. Main/guest browser checks and the
+repaired 60-second request have succeeded; [gate 3 closeout](planning/020a_results.md#gate-3-closeout-user-accepted-successful-proof)
+records the user's successful closure, limitations and unchanged retention cutoff.
+Two-worker experiments are excluded.
+Real application authentication/ownership remains unimplemented or unverified.
 Authoring approval alone is not approval to provision
 resources, change Entra configuration or execute live tests.
 

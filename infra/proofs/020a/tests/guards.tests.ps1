@@ -19,8 +19,21 @@ try {
 $script:Target = @{ subscriptionId = '11111111-1111-1111-1111-111111111111'; tenantId = '22222222-2222-2222-2222-222222222222'
     resourceGroup = 'ai-collage-proof-020a-abcdef123456'; mainUserId = '33333333-3333-3333-3333-333333333333'; guestUserId = '44444444-4444-4444-4444-444444444444' }
 $script:State = @{
-    stage = 0; accepted = @{}; approvals = @{}; ownedIds = @(); outputs = @{}; operations = @()
+    stage = 0; packageHash = 'offline-package'; accepted = @{}; approvals = @{}; ownedIds = @(); outputs = @{}; operations = @()
     counters = @{ automated = @{ '1' = 0; '2' = 0; '3' = 0 }; human = 0; signin = 0; refresh = 0; delay = 0 }
+}
+$diagnosticTokenBefore = [Environment]::GetEnvironmentVariable('PROOF_DIAGNOSTIC_TOKEN','Process')
+try {
+    [Environment]::SetEnvironmentVariable('PROOF_DIAGNOSTIC_TOKEN','OFFLINE-DIAGNOSTIC-VALUE','Process')
+    $failure = $null
+    try {
+        $null = Invoke-ProcessSafe (Join-Path $script:RepositoryRoot 'api\.venv\Scripts\python.exe') @('-c',
+            "import os,sys; print('Error: '+os.environ['PROOF_DIAGNOSTIC_TOKEN']+' https://example.invalid/?code=private-marker'); sys.exit(1)") -SensitiveValues @('OFFLINE-DIAGNOSTIC-VALUE')
+    } catch { $failure = $_.Exception.Message }
+    Check ($failure -and $failure.Contains('[REDACTED]') -and $failure.Contains('[URL OMITTED]')) 'Publisher failure must retain useful redacted diagnostics.'
+    Check (-not $failure.Contains('OFFLINE-DIAGNOSTIC-VALUE') -and -not $failure.Contains('private-marker')) 'Publisher failure must not reveal tokens or URL credentials.'
+} finally {
+    [Environment]::SetEnvironmentVariable('PROOF_DIAGNOSTIC_TOKEN',$diagnosticTokenBefore,'Process')
 }
 $script:externalCalls = 0
 function Invoke-Az { param([string[]]$Arguments); $script:externalCalls++; throw 'MOCK: no real external invocation permitted.' }
@@ -91,7 +104,7 @@ $gateway = Get-Content (Join-Path $PSScriptRoot '..\bicep\gateway.bicep') -Raw
 Check ($gateway -match 'UrlDecode' -and $gateway -match 'Lowercase' -and $gateway -match "sourcePattern: '/'" -and
     $gateway -match 'preserveUnmatchedPath: false' -and $gateway -match "cacheConfiguration: null") 'Refresh/cache rules missing.'
 $publish = Get-Content (Join-Path $PSScriptRoot '..\Hosting.ps1') -Raw
-Check ($publish -match 'No download/install/fallback to SWA CLI' -and
+Check ($publish -match 'no automatic installation' -and
     $publish -match 'SetEnvironmentVariable\(''SWA_CLI_DEPLOYMENT_TOKEN'',\$null,''Process''\)' -and
     $publish -match 'SetEnvironmentVariable\(''DEPLOYMENT_TOKEN'',\$null,''Process''\)') 'Publishing secret/no-install guard missing.'
 Reject { Publish-Static }
@@ -151,10 +164,13 @@ $waitError = $null
 try { Wait-ProofDeployment 'group' '020a-gate1' } catch { $waitError = $_.Exception.Message }
 Check ($waitError -eq 'Deployment readiness not established within 30 reads/600 seconds. Explicit state review required.') "Unexpected readiness failure: $waitError"
 Check ($script:polls -eq 30) 'Readiness polling must be bounded to exactly 30 maximum.'
+$script:staticLocations = @('East US')
+$script:regionDiscoveryCalls = 0
 function Invoke-Az {
     param([string[]]$Arguments)
-    if ($Arguments[0] -eq 'provider') { return @{ registrationState = 'Registered' } }
+    if ($Arguments[0] -eq 'provider') { return @{ registrationState = 'Registered'; resourceTypes = @(@{ resourceType = 'staticSites'; locations = $script:staticLocations }) } }
     if ($Arguments[1] -eq 'list-flexconsumption-locations') {
+        $script:regionDiscoveryCalls++
         Check ('--runtime' -notin $Arguments) 'Region query must not use --runtime without --show-details; runtimes are checked separately.'
         return @(@{ name = 'eastus' })
     }
@@ -167,6 +183,13 @@ function Invoke-Rest {
     return @{ value = @(@{ actions = @('*'); notActions = @() }) }
 }
 Invoke-Preflight 1
+$localPublisherReview = Assert-PublishingClient
+$discoveryBefore = $script:regionDiscoveryCalls
+Reject { Invoke-Preflight 3 $localPublisherReview }
+Check ($script:regionDiscoveryCalls -eq $discoveryBefore) 'Unsupported SWA region must stop before later discovery or provisioning.'
+$script:staticLocations = @('East US 2')
+Invoke-Preflight 3 $localPublisherReview
+Check ($script:State.publisherPreflight.sha256 -eq $localPublisherReview.sha256) 'Supported SWA region must permit the reviewed preflight.'
 function Invoke-Rest {
     param([string]$Method,[string]$Url,[object]$Body)
     return @{ value = @(@{ actions = @('*'); notActions = @('Microsoft.Authorization/*/write') }) }
@@ -230,8 +253,96 @@ Accept-Gate 1 'C:\offline-never-created.json' $script:Target.resourceGroup
 Check ($script:State.accepted.ContainsKey('1') -and -not $script:State.accepted.ContainsKey('2')) 'Acceptance skipped a stage.'
 Assert-Stage 2
 Reject { Assert-Stage 1 -Mutation }
+$acceptedGate1 = $script:State.accepted['1'] | ConvertTo-Json -Depth 20 -Compress
+$script:State.stage = 2
+$script:State.operations += @(
+    @{ gate = 2; action = 'Apply'; status = 'succeeded' },
+    @{ gate = 2; action = 'Readback'; status = 'passed' },
+    @{ gate = 2; action = 'Verify'; status = 'succeeded' }
+)
+$mockEvidence = [IO.File]::ReadAllText((Join-Path $script:PackageRoot 'evidence-gate2.example.json')) | ConvertFrom-Json -AsHashtable
+$mockEvidence.runId = $script:State.runId
+$mockEvidence.packageHash = $script:State.packageHash
+foreach ($key in @($mockEvidence.criteria.Keys)) {
+    if ($mockEvidence.criteria[$key] -eq 'unproven') { $mockEvidence.criteria[$key] = 'passed' }
+}
+$mockEvidence.observations = @{
+    functionsHostMajor = 4; cookieSecure = $true; cookieHttpOnly = $true; cookieSameSite = 'None'
+    configuredCookieLifetimeSeconds = 300; sessionExpiryObserved = $true; crossOriginHttpStatus = 403
+    guestExpiryAfterIdentitySeconds = 346; mainExpiryAfterIdentitySeconds = 560
+}
+$mockEvidence.schema = 1
+Reject { Accept-Gate 2 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$mockEvidence.schema = 2
+$mockEvidence.observations.cookieSecure = 1
+Reject { Accept-Gate 2 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$mockEvidence.observations.cookieSecure = $true
+$mockEvidence.criteria.restart = 'passed'
+Reject { Accept-Gate 2 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$mockEvidence.criteria.restart = 'not-tested'
+$mockEvidence.observations.freshRemovedSigninDenied = $true
+Reject { Accept-Gate 2 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$mockEvidence.observations.Remove('freshRemovedSigninDenied')
+$mockEvidence.criteria.forgedHeaders = 'unproven'
+Reject { Accept-Gate 2 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$mockEvidence.criteria.forgedHeaders = 'passed'
+Accept-Gate 2 'C:\offline-never-created.json' $script:Target.resourceGroup
+Check (($script:State.accepted['1'] | ConvertTo-Json -Depth 20 -Compress) -ceq $acceptedGate1) 'Limited gate2 closeout must preserve archived gate1 evidence.'
+Assert-Stage 3
+$script:State.stage = 3
+$script:State.finalized = $true
+$script:State.operations += @(
+    @{ gate = 3; action = 'Apply'; status = 'succeeded' },
+    @{ gate = 3; action = 'Readback'; status = 'passed'; details = @{ maximum = 1 } },
+    @{ gate = 3; action = 'Verify'; status = 'succeeded' }
+)
+$mockEvidence = [IO.File]::ReadAllText((Join-Path $script:PackageRoot 'evidence-gate3.example.json')) | ConvertFrom-Json -AsHashtable
+$mockEvidence.runId = $script:State.runId
+$mockEvidence.packageHash = $script:State.packageHash
+foreach ($key in @($mockEvidence.criteria.Keys)) {
+    if ($mockEvidence.criteria[$key] -eq 'unproven') { $mockEvidence.criteria[$key] = 'passed' }
+}
+$mockEvidence.observations = @{
+    functionsHostMajor = 4; delaySeconds = 60; crossOriginHttpStatus = 403
+    refreshDenied = $true; sessionExpiryObserved = $true; noPrivateUiRetained = $true
+}
+$mockEvidence.criteria.twoWorkers = 'passed'
+Reject { Accept-Gate 3 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$mockEvidence.criteria.twoWorkers = 'skipped'
+$mockEvidence.criteria.refreshAliases = 'passed'
+Reject { Accept-Gate 3 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$mockEvidence.criteria.refreshAliases = 'not-tested'
+$script:State.operations[-2].details.maximum = 2
+Reject { Accept-Gate 3 'C:\offline-never-created.json' $script:Target.resourceGroup }
+$script:State.operations[-2].details.maximum = 1
+Accept-Gate 3 'C:\offline-never-created.json' $script:Target.resourceGroup
 Remove-Item Function:\Get-Content
 Remove-Item Function:\Get-FileHash
+
+$reviewScratch = Join-Path $script:PackageRoot ".offline\review-$([guid]::NewGuid().ToString('N'))"
+$script:Target.stateDirectory = $reviewScratch
+$script:State.stage = 2
+$script:State.packageHash = 'A' * 64
+$script:State.approvals['2'] = @{ packageHash = $script:State.packageHash; expiresUtc = '2026-12-01T11:29:33Z' }
+$script:State.previews = @{ '2' = @{ stale = $true } }
+$script:State.publisherPreflight = @{ stale = $true }
+$preservedAccepted = $script:State.accepted | ConvertTo-Json -Depth 30 -Compress
+$preservedCounters = $script:State.counters | ConvertTo-Json -Depth 10 -Compress
+function Get-PackageHash { return ('B' * 64) }
+try {
+    [IO.Directory]::CreateDirectory($reviewScratch) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $reviewScratch 'manifest.json'), ($script:State | ConvertTo-Json -Depth 30))
+    Reject { Review-Package 2 ('A' * 64) 'wrong-group' }
+    Reject { Review-Package 2 ('C' * 64) $script:Target.resourceGroup }
+    Review-Package 2 ('A' * 64) $script:Target.resourceGroup
+    Check ($script:State.packageHash -eq ('B' * 64) -and $script:State.approvals['2'].expiresUtc -eq '2026-12-01T11:29:33Z') 'Reviewed package must not extend approval expiry.'
+    Check (($script:State.accepted | ConvertTo-Json -Depth 30 -Compress) -ceq $preservedAccepted -and
+        ($script:State.counters | ConvertTo-Json -Depth 10 -Compress) -ceq $preservedCounters) 'Review must preserve accepted evidence and all counters.'
+    Check (-not $script:State.previews.ContainsKey('2') -and -not $script:State.ContainsKey('publisherPreflight')) 'Package review must invalidate stale execution previews/publisher review.'
+} finally {
+    Remove-Item Function:\Get-PackageHash
+    if (Test-Path -LiteralPath $reviewScratch) { Remove-Item -LiteralPath $reviewScratch -Recurse -Force }
+}
 
 # Publishing failure: real local bundle generation, MOCK cloud/process calls.
 # Scratch is inside this isolated package, removed in finally; no token file.
@@ -240,20 +351,34 @@ $script:Target.stateDirectory = $scratch
 $script:Target.slug = 'abcdef123456'
 $script:State.outputs.gatewayHost = 'offline-proof.azurefd.net'
 $script:State.outputs.frontDoorId = '11111111-1111-1111-1111-111111111111'
+$publisher = Assert-PublishingClient
+$script:State.publisherPreflight = $publisher.Clone()
+$script:State.publisherPreflight.runId = $script:State.runId
+$script:State.publisherPreflight.packageHash = $script:State.packageHash
 $script:publisherCalls = 0
 function Invoke-Az { param([string[]]$Arguments); return @{ properties = @{ apiKey = 'OFFLINE-NOT-A-CREDENTIAL' } } }
 function Invoke-ProcessSafe {
-    param([string]$File,[string[]]$Arguments,[string]$WorkingDirectory)
+    param([string]$File,[string[]]$Arguments,[string]$WorkingDirectory,[string[]]$SensitiveValues)
     $script:publisherCalls++
-    Check ($Arguments.Count -eq 0) 'Publishing client must receive zero command arguments.'
-    Check ([Environment]::GetEnvironmentVariable('DEPLOYMENT_TOKEN','Process') -eq 'OFFLINE-NOT-A-CREDENTIAL') 'Publishing token must be process environment only.'
+    Check ($File -eq $publisher.node -and $Arguments[0] -eq $publisher.path -and
+        $Arguments[1] -eq 'deploy' -and $Arguments[3] -eq '--env' -and
+        $Arguments[4] -eq 'production' -and '--no-use-keychain' -in $Arguments) 'Publishing must use the reviewed official CLI, production environment and no keychain.'
+    Check ('OFFLINE-NOT-A-CREDENTIAL' -notin $Arguments -and
+        [Environment]::GetEnvironmentVariable('SWA_CLI_DEPLOYMENT_TOKEN','Process') -eq 'OFFLINE-NOT-A-CREDENTIAL') 'Publishing token must be process environment only, never a CLI argument.'
+    Check ([Environment]::GetEnvironmentVariable('SWA_CLI_DEBUG','Process') -eq 'log') 'Verbose credential logging must not be enabled.'
+    Check ($WorkingDirectory -ceq $script:PackageRoot -and
+        $WorkingDirectory -cne $Arguments[2] -and
+        -not $WorkingDirectory.StartsWith($Arguments[2] + '\',[StringComparison]::OrdinalIgnoreCase)) 'Publisher working directory must be outside its artifact folder.'
+    Check ($SensitiveValues.Count -eq 1 -and $SensitiveValues[0] -ceq 'OFFLINE-NOT-A-CREDENTIAL') 'Publisher diagnostics must redact the actual process-only token.'
     throw 'OFFLINE simulated publisher failure; raw stdout/stderr suppressed.'
 }
+$publisherDebugBefore = [Environment]::GetEnvironmentVariable('SWA_CLI_DEBUG','Process')
 try {
-    $localExe = Join-Path $script:RepositoryRoot 'api\.venv\Scripts\python.exe'
-    $localHash = (Get-FileHash -LiteralPath $localExe -Algorithm SHA256).Hash
-    Reject { Publish-Static $localExe $localHash }
+    $failure = $null
+    try { Publish-Static } catch { $failure = $_.Exception.Message }
+    Check ($failure -ceq 'OFFLINE simulated publisher failure; raw stdout/stderr suppressed.') "Unexpected mocked publishing failure: $failure"
     Check ($script:publisherCalls -eq 1) 'Mock publisher dispatch missing.'
+    Check ([string]([Environment]::GetEnvironmentVariable('SWA_CLI_DEBUG','Process')) -ceq [string]$publisherDebugBefore) 'CLI logging environment must be restored after publisher failure.'
     Check ([string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable('DEPLOYMENT_TOKEN','Process'))) 'Native token survived publisher failure.'
     Check ([string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable('SWA_CLI_DEPLOYMENT_TOKEN','Process'))) 'SWA token survived publisher failure.'
     $generated = Get-Content -LiteralPath (Join-Path $scratch 'static-bundle\staticwebapp.config.json') -Raw | ConvertFrom-Json -AsHashtable
@@ -261,6 +386,10 @@ try {
         $generated.forwardingGateway.requiredHeaders.'X-Azure-FDID' -eq $script:State.outputs.frontDoorId -and
         $generated.forwardingGateway.allowedForwardedHosts[0] -eq $script:State.outputs.gatewayHost) 'Generated SWA origin restrictions missing.'
     Check (-not $generated.ContainsKey('navigationFallback') -and -not $generated.ContainsKey('platform')) 'SWA fallback/API linkage must be absent.'
+    $nativePage = [IO.File]::ReadAllText((Join-Path $scratch 'browser-cross-origin.html'))
+    Check ($nativePage.Contains("https://$($script:State.outputs.gatewayHost)/api/proof/action") -and
+        -not $nativePage.Contains('__GATEWAY_ORIGIN__') -and
+        -not (Test-Path -LiteralPath (Join-Path $scratch 'static-bundle\cross-origin.html'))) 'Native form must be bound to the gateway, outside the hosted same-origin bundle.'
     foreach ($file in Get-ChildItem -LiteralPath $scratch -File -Recurse) {
         Check (-not (Get-Content -LiteralPath $file.FullName -Raw).Contains('OFFLINE-NOT-A-CREDENTIAL')) 'Publishing token leaked into local bundle.'
     }

@@ -35,7 +35,7 @@ function Verify-Gate {
             if ($result.status -ne 403) { throw 'Direct origin not denied, even with copied gateway/principal headers.' }
         }
     }
-    Write-Host 'Unauthenticated checks observed only. All eight refresh attempts are reserved for human authenticated/expiry/removal tests, not spent on anonymous 401s.'
+    Write-Host 'Unauthenticated checks observed only. Refresh allowance is reserved for the human canonical gateway-denial check, not anonymous 401s.'
 }
 
 function Assert-TeardownPreview {
@@ -56,27 +56,58 @@ function Accept-Gate {
     $criteria = @{
         1 = @('startup','identityStorage','scale','republishRestart','privateRejects','chargesRetention')
         2 = @('secretlessBootstrap','directCallback','mainAndGuest','unauthenticated401','unadmitted403',
-            'forgedHeaders','csrf','logout','restart','expiryRemoval','refreshBounded','chargesRetention')
+            'forgedHeaders','csrf','logout','restart','expiryRemoval','sessionExpiry','refreshBounded','chargesRetention')
         3 = @('gatewayCallbackOnly','forwarding','privateImagesDownloads','noCache','directOriginDenied','csrf',
-            'delay60','logoutExpiry','assignmentRemovalFreshSignin','refreshBounded','restart','twoWorkers','scaleRestored','chargesRetention')
+            'delay60','logoutExpiry','assignmentRemovalFreshSignin','refreshDenied','refreshAliases','restart','twoWorkers','singleWorkerLimit','chargesRetention')
     }
-    if ($evidence.Count -ne 5 -or @('runId','gate','packageHash','criteria','observations' | Where-Object { -not $evidence.ContainsKey($_) }).Count -or
+    $fields = @('runId','gate','packageHash','criteria','observations')
+    if ($Gate -ge 2) { $fields += 'schema' }
+    if ($evidence.Count -ne $fields.Count -or @($fields | Where-Object { -not $evidence.ContainsKey($_) }).Count -or
         $evidence.runId -ne $script:State.runId -or $evidence.gate -ne $Gate -or $evidence.packageHash -ne $script:State.packageHash) {
         throw 'Evidence must identify this exact gate/run/package.'
     }
+    if ($Gate -ge 2 -and $evidence.schema -ne 2) { throw 'Unsupported gate 2/3 evidence version; schema 2 is required. Do not reinterpret archived evidence.' }
     if ($evidence.criteria.Count -ne $criteria[$Gate].Count) { throw 'Gate evidence criteria incomplete/unexpected.' }
+    $notTested = if ($Gate -eq 2) { @('unadmitted403','logout','restart','expiryRemoval') }
+        elseif ($Gate -eq 3) { @('assignmentRemovalFreshSignin','refreshAliases','restart') } else { @() }
     foreach ($key in $criteria[$Gate]) {
         if (-not $evidence.criteria.ContainsKey($key)) { throw 'Required gate criterion missing.' }
-        if ($Gate -eq 2 -and $key -eq 'refreshBounded' -and $evidence.criteria[$key] -eq 'pending-gate3') { continue }
+        if ($key -in $notTested) {
+            if ($evidence.criteria[$key] -ne 'not-tested') { throw "Criterion $key must honestly remain not-tested under the approved limited scope." }
+            continue
+        }
+        if ($Gate -eq 3 -and $key -eq 'twoWorkers') {
+            if ($evidence.criteria[$key] -ne 'skipped') { throw 'Two-worker experiments are skipped, not passed.' }
+            continue
+        }
+        if ($Gate -eq 2 -and $key -eq 'refreshBounded') {
+            if ($evidence.criteria[$key] -ne 'pending-gate3') { throw 'Gateway refresh is still pending at gate 2.' }
+            continue
+        }
         if ($evidence.criteria[$key] -ne 'passed') { throw "Criterion $key is not passed. Do not claim acceptance." }
     }
     # Only deliberately typed safe summaries; freeform text/HAR/screenshots/raw
     # claims/cookies/tokens cannot be copied into the proof manifest.
-    $allowed = @('cookieSecure','cookieHttpOnly','cookieSameSite','cookieLifetimeSeconds','expiryOriginalBounded',
-        'freshRemovedSigninDenied','distinctHashedWorkers','delaySeconds','refreshDenied','noPrivateUiRetained','sessionRestartVerified','functionsHostMajor')
+    $allowed = if ($Gate -eq 1) {
+        @('cookieSecure','cookieHttpOnly','cookieSameSite','cookieLifetimeSeconds','expiryOriginalBounded',
+            'freshRemovedSigninDenied','distinctHashedWorkers','delaySeconds','refreshDenied','noPrivateUiRetained','sessionRestartVerified','functionsHostMajor')
+    } else {
+        @('cookieSecure','cookieHttpOnly','cookieSameSite','configuredCookieLifetimeSeconds','sessionExpiryObserved',
+            'guestExpiryAfterIdentitySeconds','mainExpiryAfterIdentitySeconds','crossOriginHttpStatus',
+            'delaySeconds','refreshDenied','noPrivateUiRetained','functionsHostMajor')
+    }
     foreach ($key in $evidence.observations.Keys) {
         if ($key -notin $allowed) { throw 'Unexpected observation field; retain no secrets/claims/cookies.' }
         $value = $evidence.observations[$key]
+        if ($Gate -ge 2) {
+            $booleanFields = @('cookieSecure','cookieHttpOnly','sessionExpiryObserved','refreshDenied','noPrivateUiRetained')
+            if (($key -in $booleanFields -and $value -isnot [bool]) -or
+                ($key -eq 'cookieSameSite' -and $value -notin @('Lax','Strict','None')) -or
+                ($key -notin ($booleanFields + @('cookieSameSite')) -and
+                    (($value -isnot [long] -and $value -isnot [int]) -or $value -lt 0))) {
+                throw 'Schema 2 observation types must match their fields; do not coerce values into passes.'
+            }
+        }
         if ($value -isnot [bool] -and $value -isnot [long] -and $value -isnot [int] -and $value -notin @('Lax','Strict','None')) {
             throw 'Only boolean/numeric/SameSite observations are accepted.'
         }
@@ -96,16 +127,20 @@ function Accept-Gate {
         -not @($script:State.operations | Where-Object { $_.gate -eq 1 -and $_.action -eq 'Restart' -and $_.status -eq 'succeeded' }).Count)) {
         throw 'Gate1 requires explicit publish, republish and restart.'
     }
-    if ($Gate -ge 2) {
-        foreach ($key in @('cookieSecure','cookieHttpOnly','expiryOriginalBounded','freshRemovedSigninDenied','noPrivateUiRetained','sessionRestartVerified')) {
+    if ($Gate -eq 2) {
+        foreach ($key in @('cookieSecure','cookieHttpOnly','sessionExpiryObserved')) {
             if (-not $evidence.observations.ContainsKey($key) -or $evidence.observations[$key] -ne $true) { throw "Observed $key required." }
         }
-        if ($evidence.observations.cookieLifetimeSeconds -ne 300) { throw 'Original five-minute lifetime must be observed.' }
+        if ($evidence.observations.configuredCookieLifetimeSeconds -ne 300 -or
+            $evidence.observations.crossOriginHttpStatus -ne 403) { throw 'Configured lifetime and observed cross-origin 403 required.' }
     }
     if ($Gate -eq 3) {
-        if (-not $script:State.ContainsKey('finalized') -or $script:State.scaleMaximum -ne 1 -or
-            $evidence.observations.distinctHashedWorkers -ne 2 -or $evidence.observations.delaySeconds -lt 60 -or
-            $evidence.observations.refreshDenied -ne $true) { throw 'Gate3 scale/delay/final/session observations incomplete.' }
+        $readback = @($script:State.operations | Where-Object { $_.gate -eq 3 -and $_.action -eq 'Readback' -and $_.status -eq 'passed' })
+        if (-not $script:State.ContainsKey('finalized') -or -not $script:State.finalized -or
+            $readback.Count -eq 0 -or $readback[-1].details.maximum -ne 1 -or
+            $evidence.observations.delaySeconds -lt 60 -or $evidence.observations.crossOriginHttpStatus -ne 403 -or
+            $evidence.observations.refreshDenied -ne $true -or $evidence.observations.sessionExpiryObserved -ne $true -or
+            $evidence.observations.noPrivateUiRetained -ne $true) { throw 'Gate3 single-worker/delay/final/session observations incomplete.' }
     }
     $script:State.accepted[[string]$Gate] = @{
         utc = [DateTime]::UtcNow.ToString('o'); evidence = $evidence

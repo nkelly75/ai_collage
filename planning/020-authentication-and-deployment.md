@@ -1,15 +1,19 @@
 # 020: Authentication and deployment
 
-**Status:** [020a](020a-hosting-and-authentication-proof.md) gates 1 and 2 are
-user-accepted with limitations. The
+**Status:** [020a](020a-hosting-and-authentication-proof.md) gates 1, 2 and 3 are
+user-accepted as a successful bounded proof with limitations. The
 [gate 2 closeout](020a_results.md#gate-2-closeout-user-accepted-learning-result)
 records what was demonstrated and the user's acceptance of unperformed checks,
-without treating them as passes. The strict gate 2 checker/manifest still needs
-offline alignment with that revised scope.
-The user will commit gate 2 progress before reduced gate 3 preparation.
+without treating them as passes. The checker/manifest now records that limited
+acceptance. [Reduced gate 3 preparation](020a_results.md#gate-3-preparation-completed-offline)
+is complete; [gate 3 execution](020a_results.md#latest-gate-3-browser-results-2026-11-30)
+has deployed/finalized the gateway and passed automated boundaries using the
+pinned, proof-local official SWA CLI. Main/guest browser results and the repaired
+60-second request are recorded; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof)
+records the user's successful closure and unchanged retention cutoff.
 Two-worker experiments are excluded; reusable test UI belongs under
-`infra\proofs\020a`. Gate 3 cloud execution and real-application integration
-remain separately gated. The parent phase is not complete.
+`infra\proofs\020a`. Real-application integration remains separately gated.
+The parent phase is not complete.
 
 ## Goal and prerequisites
 
@@ -47,7 +51,7 @@ feasibility must be established before real application integration.
 | Stage | Intended outcome | Current gate/status |
 |---|---|---|
 | Design and proof planning | Maintain the living design; select exact hosting/proof scope and spending boundaries. | 020a drafted with agreed direction and proposed configuration/limits for review. |
-| [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | Gates 1 and 2 user-accepted with limitations. [Closeout](020a_results.md#gate-2-closeout-user-accepted-learning-result); checker alignment and reduced gate 3 preparation follow the user's commit. No two-worker experiments. |
+| [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | All three gates user-accepted as a successful bounded proof with documented limitations; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof). Retention follow-up remains open; no two-worker experiments. |
 | Application authentication/ownership integration | Replace the fixed development owner with verified request-specific ownership; add admission, session UX, CSRF protection and deployment bypass rejection across the real workflow. | Requires proof results, a go/change/stop decision and separate implementation brief approval. |
 | Private pilot deployment and acceptance | Deploy repeatably with managed identity and operational controls; verify main account, separate non-admin guest and cross-user project isolation before inviting Emma. | Separately scoped and approved after integration readiness; numbering remains open. |
 | Hosted measurement and optional follow-up | Measure the deployed workflow and consider evidence-driven performance changes. | Separate approval; not a prerequisite for the isolated proof and does not reopen 019. |

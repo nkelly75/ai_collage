@@ -2,19 +2,19 @@
 param(
     [ValidateSet('Validate','Init','Approve','Preflight','Preview','Apply','ConfigureEntra','InviteGuest',
         'Publish','Restart','Readback','Verify','Accept','Finalize','RemoveGuestAssignment','RestoreGuestAssignment',
-        'ScaleTwo','ScaleOne','ObserveScale','HumanReserve','PreviewTeardown','Teardown','DirectoryCleanup')]
+        'ScaleTwo','ScaleOne','ObserveScale','HumanReserve','ReviewPackage','PreviewTeardown','Teardown','DirectoryCleanup')]
     [string]$Action = 'Validate',
     [ValidateRange(1,3)][int]$Gate = 1,
     [string]$TargetFile,
     [switch]$Cloud,
     [switch]$Apply,
+    [switch]$FunctionsOnly,
     [string]$Acknowledgement,
     [string]$CostAcknowledgement,
     [string]$EvidenceFile,
     [string]$GuestEmail,
-    [string]$SwaDeployClient,
-    [string]$SwaDeployClientSha256,
     [string]$FunctionsHostVersion,
+    [string]$PreviousPackageHash,
     [ValidateSet('api','signin','refresh','delay')][string]$Kind = 'api',
     [ValidateRange(1,80)][int]$Count = 1
 )
@@ -24,11 +24,24 @@ param(
 . (Join-Path $PSScriptRoot 'Hosting.ps1')
 . (Join-Path $PSScriptRoot 'Verification.ps1')
 
+if ($FunctionsOnly -and ($Action -ne 'Publish' -or $Gate -ne 3)) {
+    throw 'FunctionsOnly is only for an explicitly reviewed gate3 Publish repair.'
+}
+$operationName = if ($FunctionsOnly) { 'PublishFunctionsRepair' } else { $Action }
 if ($Action -eq 'Validate') { & (Join-Path $PSScriptRoot 'validate.ps1'); return }
 if (-not $TargetFile) { throw 'Explicit external TargetFile required.' }
 $target = Read-Target $TargetFile
 try {
-    Open-State $target -Initialize:($Action -eq 'Init')
+    if ($Action -eq 'ReviewPackage' -and ($Cloud -or $Apply -or $Acknowledgement -cne $target.resourceGroup)) {
+        throw 'ReviewPackage is offline and requires the exact group acknowledgement.'
+    }
+    if ($Action -ne 'ReviewPackage' -and $PreviousPackageHash) { throw 'PreviousPackageHash is only for explicit ReviewPackage.' }
+    Open-State $target -Initialize:($Action -eq 'Init') -PreviousPackageHash $PreviousPackageHash
+    if ($Action -eq 'ReviewPackage') {
+        Review-Package $Gate $PreviousPackageHash $Acknowledgement
+        return
+    }
+    if ($Action -in @('ScaleTwo','ObserveScale')) { throw 'Two-worker experiments are excluded from the approved proof. No cloud call dispatched.' }
     if ($Action -eq 'Init') {
         Write-Host "Offline manifest initialized; run $($script:State.runId). No cloud operation/approval."
         return
@@ -87,18 +100,21 @@ try {
             throw 'Current gate must be explicitly applied before this operation.'
         }
     }
+    if ($FunctionsOnly -and (-not $script:State.ContainsKey('finalized') -or -not $script:State.finalized)) {
+        throw 'Functions-only repair requires the existing finalized gate3 gateway.'
+    }
     if ($Action -eq 'Finalize' -and -not @($script:State.operations | Where-Object { $_.gate -eq 3 -and $_.action -eq 'Publish' -and $_.status -eq 'succeeded' }).Count) {
         throw 'Explicit successful static publishing required before callback/ingress finalization.'
     }
     $publisher = $null
-    if ($Gate -eq 3 -and $Action -in @('Preflight','Preview','Apply','Publish','Finalize')) {
-        $publisher = Get-GatewayPublisherPrerequisite $Action $SwaDeployClient $SwaDeployClientSha256
+    if ($Gate -eq 3 -and -not $FunctionsOnly -and $Action -in @('Preflight','Preview','Apply','Publish','Finalize')) {
+        $publisher = Get-GatewayPublisherPrerequisite $Action
     }
     if ($Action -eq 'Readback' -and $FunctionsHostVersion) { Assert-FunctionsHostVersion $FunctionsHostVersion }
     Assert-Account
     Assert-OwnedInventory
     $script:OperationClock = [Diagnostics.Stopwatch]::StartNew()
-    Add-Operation $Gate $Action 'started'
+    Add-Operation $Gate $operationName 'started'
     switch ($Action) {
         Preflight { Invoke-Preflight $Gate $publisher }
         Preview { Invoke-Deployment $Gate }
@@ -134,8 +150,8 @@ try {
             $invitation = $null
         }
         Publish {
-            if ($Gate -eq 1) { Publish-Functions }
-            elseif ($Gate -eq 3) { Publish-Static $SwaDeployClient $SwaDeployClientSha256 }
+            if ($Gate -eq 1 -or $FunctionsOnly) { Publish-Functions }
+            elseif ($Gate -eq 3) { Publish-Static }
             else { throw 'Gate2 does not change/publish runtime code. Restart and prove existing fixture.' }
         }
         Restart {
@@ -196,10 +212,10 @@ try {
             Clear-ProofDirectory
         }
     }
-    Add-Operation $Gate $Action 'succeeded'
+    Add-Operation $Gate $operationName 'succeeded'
 } catch {
     if (Get-Variable State -Scope Script -ErrorAction SilentlyContinue) {
-        Add-Operation $Gate $Action 'failed'
+        Add-Operation $Gate $operationName 'failed'
     }
     throw
 } finally {

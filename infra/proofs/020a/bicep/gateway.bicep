@@ -6,7 +6,7 @@ param appHost string
 var tags = { proof: '020a', proofRun: runId }
 resource swa 'Microsoft.Web/staticSites@2023-12-01' = {
   name: 'p020a-${slug}-swa'
-  location: 'eastus'
+  location: 'eastus2'
   tags: tags
   sku: { name: 'Standard', tier: 'Standard' }
   properties: { provider: 'Custom', allowConfigFileUpdates: true }
@@ -121,6 +121,8 @@ resource refreshDeny 'Microsoft.Cdn/profiles/ruleSets/rules@2024-09-01' = {
       }
     ]
   }
+  // Origin overrides require an enabled origin, not just its group.
+  dependsOn: [functionsOrigin]
 }
 resource privateOrigin 'Microsoft.Cdn/profiles/ruleSets/rules@2024-09-01' = {
   parent: rules
@@ -151,6 +153,7 @@ resource privateOrigin 'Microsoft.Cdn/profiles/ruleSets/rules@2024-09-01' = {
       }
     ]
   }
+  dependsOn: [functionsOrigin]
 }
 resource privateHeaders 'Microsoft.Cdn/profiles/ruleSets/rules@2024-09-01' = {
   parent: rules

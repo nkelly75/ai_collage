@@ -11,7 +11,8 @@ foreach ($path in @($Bicep,$Python,$Node)) {
 $previousNoBytecode = [Environment]::GetEnvironmentVariable('PYTHONDONTWRITEBYTECODE','Process')
 $env:PYTHONDONTWRITEBYTECODE = '1'
 try {
-    $scripts = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -Recurse
+    $scripts = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -Recurse |
+        Where-Object { $_.FullName -notmatch '\\node_modules\\' }
     foreach ($file in $scripts) {
         $tokens = $null; $errors = $null
         $null = [Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)

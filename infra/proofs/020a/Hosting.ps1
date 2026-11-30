@@ -1,29 +1,36 @@
 function Assert-PublishingClient {
-    param([string]$DeployClient, [string]$ExpectedSha256)
-    if (-not $DeployClient -or -not [IO.Path]::IsPathFullyQualified($DeployClient) -or
-        -not (Test-Path -LiteralPath $DeployClient -PathType Leaf) -or
-        [IO.Path]::GetExtension($DeployClient) -ne '.exe' -or $ExpectedSha256 -notmatch '^[a-fA-F0-9]{64}$' -or
-        (Get-FileHash -LiteralPath $DeployClient -Algorithm SHA256).Hash -ne $ExpectedSha256) {
-        throw 'Explicit existing StaticSitesClient.exe and approved SHA256 required. No download/install/fallback to SWA CLI.'
+    $manifest = Get-Content -LiteralPath (Join-Path $script:PackageRoot 'package.json') -Raw | ConvertFrom-Json -AsHashtable
+    $version = $manifest.devDependencies['@azure/static-web-apps-cli']
+    $module = Join-Path $script:PackageRoot 'node_modules\@azure\static-web-apps-cli'
+    $installedManifest = Join-Path $module 'package.json'
+    $entry = Join-Path $module 'dist\cli\bin.js'
+    if ($version -notmatch '^\d+\.\d+\.\d+$' -or
+        -not (Test-Path -LiteralPath $installedManifest -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $entry -PathType Leaf)) {
+        throw 'Pinned proof-local SWA CLI missing. Install explicitly with npm ci in infra\proofs\020a; no automatic installation.'
     }
-    return @{ path = [IO.Path]::GetFullPath($DeployClient); sha256 = $ExpectedSha256.ToUpperInvariant() }
+    $installed = Get-Content -LiteralPath $installedManifest -Raw | ConvertFrom-Json -AsHashtable
+    if ($installed.version -cne $version) { throw 'Installed SWA CLI differs from the exact package pin. Restore with explicit npm ci.' }
+    return @{
+        path = $entry; version = $version
+        sha256 = (Get-FileHash -LiteralPath $entry -Algorithm SHA256).Hash
+        node = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
+    }
 }
 
 function Get-GatewayPublisherPrerequisite {
-    param([string]$Action, [string]$DeployClient, [string]$ExpectedSha256)
-    if ($Action -eq 'Preflight') { return Assert-PublishingClient $DeployClient $ExpectedSha256 }
+    param([string]$Action)
+    $validated = Assert-PublishingClient
+    if ($Action -eq 'Preflight') { return $validated }
     if (-not $script:State.ContainsKey('publisherPreflight') -or
         $script:State.publisherPreflight.runId -ne $script:State.runId -or
         $script:State.publisherPreflight.packageHash -ne $script:State.packageHash) {
-        throw 'Successful gate3 preflight with reviewed local publisher path/hash required before provisioning.'
+        throw 'Successful gate3 preflight with the pinned proof-local SWA CLI required before publishing or provisioning.'
     }
     $review = $script:State.publisherPreflight
-    $validated = Assert-PublishingClient $review.path $review.sha256
-    if ($Action -eq 'Publish') {
-        $requested = Assert-PublishingClient $DeployClient $ExpectedSha256
-        if ($requested.path -ne $validated.path -or $requested.sha256 -ne $validated.sha256) {
-            throw 'Publisher differs from the reviewed gate3 preflight. Trigger a new preflight explicitly.'
-        }
+    if ($validated.path -cne $review.path -or $validated.sha256 -cne $review.sha256 -or
+        $validated.version -cne $review.version -or $validated.node -cne $review.node) {
+        throw 'Publisher differs from the reviewed gate3 preflight. Trigger a new preflight explicitly.'
     }
     return $validated
 }
@@ -37,13 +44,19 @@ function Invoke-Preflight {
     param([int]$Gate, [hashtable]$Publisher)
     if ($Gate -eq 3) {
         if (-not $Publisher) { throw 'Gate3 requires the reviewed local publisher before cloud preflight.' }
-        $Publisher = Assert-PublishingClient $Publisher.path $Publisher.sha256
+        $Publisher = Assert-PublishingClient
     }
     $providers = @('Microsoft.Web','Microsoft.Storage','Microsoft.ManagedIdentity')
     if ($Gate -eq 3) { $providers += 'Microsoft.Cdn' }
     foreach ($provider in $providers) {
         $value = Invoke-Az @('provider','show','--namespace',$provider)
         if ($value.registrationState -ne 'Registered') { throw "Provider $provider is not registered. No registration is performed." }
+        if ($Gate -eq 3 -and $provider -eq 'Microsoft.Web') {
+            $staticTypes = @($value.resourceTypes | Where-Object { $_.resourceType -eq 'staticSites' })
+            if ($staticTypes.Count -ne 1 -or 'eastus2' -notin @($staticTypes[0].locations | ForEach-Object { ($_ -replace '\s','').ToLowerInvariant() })) {
+                throw 'Static Web Apps East US 2 availability not verified. No provisioning.'
+            }
+        }
     }
     $regions = Invoke-Az @('functionapp','list-flexconsumption-locations')
     if (-not @($regions | Where-Object { $_.name -eq 'eastus' }).Count) { throw 'East US Flex availability not verified.' }
@@ -70,7 +83,7 @@ function Invoke-Preflight {
     $details = @{ region = 'eastus'; runtime = 'python3.12'; requiredPermissionsObserved = $true }
     if ($Gate -eq 3) {
         $script:State.publisherPreflight = @{
-            path = $Publisher.path; sha256 = $Publisher.sha256; runId = $script:State.runId
+            path = $Publisher.path; sha256 = $Publisher.sha256; version = $Publisher.version; node = $Publisher.node; runId = $script:State.runId
             packageHash = $script:State.packageHash; utc = [DateTime]::UtcNow.ToString('o')
         }
         $details.publisher = $script:State.publisherPreflight
@@ -348,6 +361,10 @@ function Read-EffectiveSettings {
             $auth.properties.httpSettings.forwardProxy.convention -ne 'Standard') { throw 'Final ingress/proxy readback failed; operator exception is forbidden.' }
         $profile = Invoke-Rest GET (Get-ArmUrl $script:State.outputs.profileId '2024-09-01') $null
         if ($profile.sku.name -ne 'Standard_AzureFrontDoor' -or $profile.properties.originResponseTimeoutSeconds -ne 120) { throw 'Gateway tier/timeout mismatch.' }
+        $staticSite = Invoke-Rest GET (Get-ArmUrl $script:State.outputs.swaId '2023-12-01') $null
+        if (($staticSite.location -replace '\s','') -ne 'eastus2' -or $staticSite.sku.name -ne 'Standard') {
+            throw 'Static Web Apps region/tier readback mismatch.'
+        }
         foreach ($group in @('functions','static')) {
             $originGroup = Invoke-Rest GET (Get-ArmUrl "$($script:State.outputs.profileId)/originGroups/$group" '2024-09-01') $null
             if ($originGroup.properties.ContainsKey('healthProbeSettings') -and $null -ne $originGroup.properties.healthProbeSettings) {
@@ -382,11 +399,7 @@ function Publish-Functions {
 }
 
 function Publish-Static {
-    param([string]$DeployClient, [string]$ExpectedSha256)
-    # SWA CLI's deploy command silently downloads/updates StaticSitesClient.
-    # Run only a separately approved, already-present native client instead.
-    $validated = Assert-PublishingClient $DeployClient $ExpectedSha256
-    $DeployClient = $validated.path
+    $validated = Get-GatewayPublisherPrerequisite 'Publish'
     $bundle = Join-Path $script:Target.stateDirectory 'static-bundle'
     [IO.Directory]::CreateDirectory($bundle) | Out-Null
     foreach ($name in @('index.html','proof.js','proof-core.mjs','proof.css')) {
@@ -407,12 +420,14 @@ function Publish-Static {
     [IO.File]::WriteAllText((Join-Path $bundle 'staticwebapp.config.json'), ($config | ConvertTo-Json -Depth 20))
     [IO.File]::WriteAllText((Join-Path $bundle 'proof-config.js'),
         "export const proofRun = '$($script:State.runId)';")
+    if ($script:State.outputs.gatewayHost -notmatch '^[a-z0-9.-]+\.azurefd\.net$') { throw 'Unexpected gateway host; no cross-origin page or publishing token generated.' }
+    $crossOrigin = Get-Content -LiteralPath (Join-Path $script:PackageRoot 'ui\cross-origin.html') -Raw
+    $crossOriginPath = Join-Path $script:Target.stateDirectory 'browser-cross-origin.html'
+    [IO.File]::WriteAllText($crossOriginPath, $crossOrigin.Replace('__GATEWAY_ORIGIN__', "https://$($script:State.outputs.gatewayHost)"))
+    Write-Host "Local native cross-origin page: $crossOriginPath"
     $token = $null
     $publisherEnvironment = @{
-        DEPLOYMENT_ACTION = 'upload'; DEPLOYMENT_PROVIDER = 'SwaCli'
-        REPOSITORY_BASE = $bundle; APP_LOCATION = $bundle; CONFIG_FILE_LOCATION = $bundle
-        SKIP_APP_BUILD = 'true'; SKIP_API_BUILD = 'true'; VERBOSE = 'false'
-        API_LOCATION = $null; DATA_API_LOCATION = $null; DEPLOYMENT_ENVIRONMENT = $null
+        SWA_CLI_DEBUG = 'log'
     }
     $previousEnvironment = @{}
     try {
@@ -420,12 +435,13 @@ function Publish-Static {
         $token = $secrets.properties.apiKey
         if ([string]::IsNullOrWhiteSpace($token)) { throw 'Publishing token unavailable; never fall back to interactive login.' }
         [Environment]::SetEnvironmentVariable('SWA_CLI_DEPLOYMENT_TOKEN',$token,'Process')
-        [Environment]::SetEnvironmentVariable('DEPLOYMENT_TOKEN',$token,'Process')
         foreach ($key in $publisherEnvironment.Keys) {
             $previousEnvironment[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
             [Environment]::SetEnvironmentVariable($key,$publisherEnvironment[$key],'Process')
         }
-        $null = Invoke-ProcessSafe $DeployClient @() $bundle
+        # The publisher rejects a working directory inside its artifact folder.
+        $null = Invoke-ProcessSafe $validated.node @($validated.path,'deploy',$bundle,
+            '--env','production','--swa-config-location',$bundle,'--no-use-keychain') $script:PackageRoot -SensitiveValues @($token)
     } finally {
         [Environment]::SetEnvironmentVariable('SWA_CLI_DEPLOYMENT_TOKEN',$null,'Process')
         [Environment]::SetEnvironmentVariable('DEPLOYMENT_TOKEN',$null,'Process')

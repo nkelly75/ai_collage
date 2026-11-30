@@ -7,7 +7,6 @@ import asyncio
 import base64
 import hashlib
 import json
-import os
 import uuid
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -148,11 +147,7 @@ async def handle(method, path, headers, body, query, tenant, approved, origin, s
             return response(200, PNG, "image/png", extra)
         if path == "delay":
             await sleep(60)
-            instance = os.environ.get("WEBSITE_INSTANCE_ID") or os.environ.get("HOSTNAME")
-            if not instance:
-                raise Rejected(503, "instance_marker_unavailable")
-            marker = hashlib.sha256(f"020a-instance:{instance}".encode()).hexdigest()[:16]
-            return response(200, {"synthetic": True, "waitSeconds": 60, "owner": user["owner"], "instance": marker})
+            return response(200, {"synthetic": True, "waitSeconds": 60, "owner": user["owner"]})
         raise Rejected(404, "not_found")
     except Rejected as error:
         return response(error.status, {"error": error.code})

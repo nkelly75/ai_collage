@@ -1,6 +1,8 @@
 # 020a isolated authoring package
 
-**Authored/offline only. No execution gate has run.** This package is disposable,
+**Gates 1/2 accepted; gate 3 execution is in progress.** Gate 2 has explicit learning-scope
+limitations recorded in the [results](../../../planning/020a_results.md).
+This package is disposable,
 synthetic hosting/authentication proof code, not the collage application.
 The [approved brief](../../../planning/020a-hosting-and-authentication-proof.md)
 defines the scope. User acceptance, actual ingress provenance, real cookies,
@@ -13,11 +15,12 @@ Do not promote these fixtures into the application.
 | --- | --- |
 | `bicep\gate1.bicep`, `host.bicep` | Subscription-scoped exact proof group; East US FC1 Python 3.12/v4, 512 MiB, max1/concurrency1, zero always-ready; private deployment container in dedicated StorageV2/LRS; Shared Key off; separate host and Easy Auth UAMIs; operator app ingress and separate SCM ingress; SCM/FTP basic auth off. |
 | `bicep\auth.bicep` | Child-only Easy Auth settings, workforce tenant issuer, fixed allowed identities (including admin exception), fixed five-minute cookie, zero refresh grace, token store off, no offline_access, MI/FIC reference. Does not PUT the site/runtime/deployment. |
-| `bicep\gateway.bicep` | SWA Standard, Front Door Standard/generated hostname, direct Functions API/auth routing, disabled caches, 120-second origin deadline, constant protected refresh-denial rewrite. No SWA API linkage or repository-connected deployment. |
+| `bicep\gateway.bicep` | SWA Standard in East US 2 (East US is unsupported), global Front Door Standard/generated hostname, direct Functions API/auth routing, disabled caches, 120-second origin deadline, constant protected refresh-denial rewrite. No SWA API linkage or repository-connected deployment. |
 | `proof.ps1`, `Common.ps1`, `Hosting.ps1`, `Directory.ps1`, `Verification.ps1` | Separate guarded user actions, ownership/approval/stage checks, bounded management readiness, local sanitized ledger/evidence, publishing and exact explicit cleanup. No all-gates command. |
-| `functions\` | HTTP-only anonymous Functions adapter relying on platform authentication; strict already-verified principal decoding, synthetic JSON, integrity-checked stdlib/static PNG, no-write POST, fixed 60-second delay/hashed worker marker. |
+| `functions\` | HTTP-only anonymous Functions adapter relying on platform authentication; strict already-verified principal decoding, synthetic JSON, integrity-checked stdlib/static PNG, no-write POST, fixed 60-second delay independent of platform worker markers. |
 | `ui\` | Standalone button-driven same-origin cookie UI; text-only output; persistent profile budgets; no automatic sign-in, polling or mutation retry. |
 | `tests\`, `validate.ps1` | Offline compiler/parser, mocked lifecycle/guard tests, stdlib fixture and real installed SDK adapter tests, Node UI tests. |
+| `package.json`, `package-lock.json` | Exact proof-local official SWA CLI version and reproducible dependencies; generated `node_modules` is ignored and excluded from proof-package hashes. |
 | `target.example.json`, `evidence-gate*.example.json` | Invalid/unproven examples to copy into an external local proof directory; no actual account IDs or acceptance prefilled. |
 
 No diagnostic pair is provisioned: the authored checks use ARM/Graph readback and
@@ -32,15 +35,17 @@ Public authenticated Storage endpoints are intentional; this is not VNet/private
 
 ## Prerequisites and offline validation
 
-Existing tools only: PowerShell 7, local Bicep compiler, Python 3.12 with
-`azure-functions==1.26.0` for adapter tests, Node, Azure CLI, Core Tools; an
-explicitly approved, already-present `StaticSitesClient.exe` plus its SHA256
-are required **before gate 3 cloud preflight**, not just static publishing.
-SWA CLI is deliberately not invoked:
-its deploy command can silently download/update that binary. Scripts do not
-install/download local tools or log in/register
+PowerShell 7, local Bicep compiler, Python 3.12 with
+`azure-functions==1.26.0` for adapter tests, Node, Azure CLI and Core Tools
+must already be installed. The official SWA CLI is pinned in this proof package:
+after explicit tooling approval, run `npm ci --prefix .\infra\proofs\020a`.
+The installed version and CLI entry-point hash are checked locally **before
+gate 3 cloud preflight** and revalidated before publishing. The CLI manages
+its own native publisher through its standard download/cache workflow.
+Scripts do not automatically install npm dependencies or log in/register
 providers/select a default subscription. A remote Linux build happens only in
-the explicit gate1 Publish operation. The existing CLI wrapper's own bundled
+the explicit gate1 Publish or finalized gate3 Functions-only repair operation.
+The existing CLI wrapper's own bundled
 Python interpreter is used to avoid cmd expansion of encoded Graph URLs.
 
 From the repository root, this command is **offline only**:
@@ -65,9 +70,8 @@ not found locally, but this package does not depend on invoking it. A separately
 approved existing native publishing-client path/hash must be supplied for gate3;
 none was supplied/executed during authoring. Obtain separate tooling approval
 if that client is missing. No installation or Azure command ran.
-The current offline run passed nine PowerShell parses, 71 mocked guard/publisher
-checks, 59 mocked lifecycle regressions, 28 actual-compiled-template forwarding
-checks, four Bicep compilations, 18 Python tests and 11 Node tests.
+Current offline outcomes/counts are recorded in the
+[results](../../../planning/020a_results.md), not inferred as live acceptance.
 Publisher-failure tests verified environment clearing and no token in generated
 files; their isolated scratch bundle was removed. Mock acceptance output is
 test-only and creates no real manifest or accepted gate evidence.
@@ -139,6 +143,17 @@ and accepted prior evidence are prerequisites, not default-success fallbacks.
 Actions cannot replay an earlier gate into later runtime/auth configuration.
 Accepted evidence is immutable. Package changes after Init stop that run;
 do not reset/rewrite an existing manifest to regain allowances or bypass gates.
+After reviewing a changed package, use the explicit **offline** repair:
+
+```powershell
+& $proof -Action ReviewPackage -Gate 2 -TargetFile $target `
+  -PreviousPackageHash 'EXACT_PREVIOUS_64_HEX_HASH' -Acknowledgement $group
+```
+
+Use the current stage, not a future gate. This snapshots the original manifest,
+updates only the current package binding/approval, invalidates stale preview/
+publisher review, and preserves accepted evidence, counters and expiry.
+It refuses `-Cloud`/`-Apply` and does not authorize another gate.
 
 ## Gate 1 — separately user-triggered hosting/publishing
 
@@ -241,69 +256,26 @@ discovery/adoption or a bulk invitation. Never elevate the guest.
 
 ### Direct browser checks (no cookie export)
 
-Before each action reserve the shared allowance (below). In separate profiles:
-
-1. Main/guest: navigate manually to
-   `https://<manifest appHost>/.auth/login/aad?post_login_redirect_uri=/api/proof/identity`.
-   Count **one sign-in + one API request**. Both must show minimal verified
-   tid/oid and stable owner; compare owner equality only, not raw claim headers.
-2. In that same direct-host origin's browser console, make **one explicit**
-   `fetch('/api/proof/data', {credentials:'same-origin',redirect:'manual'})`.
-   Do not loop or install request helpers. Inspect status/content-type/size,
-   synthetic label and no-store. Do not store responses/private identity on disk.
-3. Native `img.src='/api/proof/image'` and a manually clicked
-   `href='/api/proof/download'` use cookies without URLs containing tokens.
-4. One manual POST:
-   `fetch('/api/proof/action',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{"operation":"acknowledge"}'})`.
-   Browser supplies the exact HTTPS Origin. Under the user-approved simpler
-   gate 2 evidence path, reserve one further request and submit a native POST
-   from an external local HTML form to this action endpoint while signed in.
-   Require a real 403, not 401 or 415. Easy Auth can reject cookie-authenticated
-   browser POSTs from untrusted origins before Python, so a plain browser 403
-   without fixture JSON is a valid boundary denial. Record the response actually
-   seen; claim `origin_rejected` JSON only if observed. A local file has an
-   opaque/untrusted origin; Python also checks origin before form content type.
-   Existing offline tests cover absent, null and incorrect HTTPS Origin values.
-   This replaces manual header editing; do not claim both edited cases passed
-   live. The page must have no scripts, automatic requests or cookie export.
-   Browser JS cannot spoof its own Origin header.
-5. Anonymous profile must get platform 401. Existing unadmitted identity must
-   fail assignment/platform admission (403 where applicable); do not create or
-   assign another directory object to obtain the negative case. Verify sends a
-   structurally valid forged main principal without credentials and requires
-   401 through the real boundary. This is not the offline claim-decoder test.
-6. Navigate `/.auth/logout`, close/clear private pages, verify subsequent private
-   request is 401. Record cookie Secure/HttpOnly/SameSite/lifetime **attributes
-   only**, never values. Restart explicitly and repeat the necessary checks
-   within caps; no automatic sign-in retry.
-
-With the guest already signed in, explicitly run:
-
-```powershell
-& $proof -Action RemoveGuestAssignment -Gate 2 -TargetFile $target -Cloud -Apply -Acknowledgement $group
-```
-
-Only the Entra assignment is removed; fixed approvedIDs is unchanged.
-The retained cookie may continue no later than its **original** five-minute
-expiry. A fresh guest profile sign-in must fail; no Graph-per-request lookup.
-Restore only through explicit `RestoreGuestAssignment` with the same switches.
-Record original expiry behavior without renewal. Save all eight refresh
-attempts for gate3 if final gateway enforcement is needed. Gate2
-`refreshBounded: pending-gate3` is accepted as a specifically deferred criterion,
-**not** a pass; all other criteria must pass. Copy/fill the gate2 example
-externally and explicitly `Accept -Gate 2`. It starts no gateway deployment.
+The [gate 2 closeout](../../../planning/020a_results.md) records the actual main/
+guest login, fixtures, cookie attributes, native cross-origin 403 and observed
+expiry. Do not repeat the historical exhaustive checklist to unlock gate 3.
+Schema **2** preserves `unadmitted403`, `logout`, `restart`, `expiryRemoval`
+as `not-tested` and `refreshBounded` as `pending-gate3`. Required demonstrated
+criteria must still be `passed`. Configured 300 seconds is separate from the
+observed expiry times; no exact cutoff, removal or restart pass is manufactured.
+Copy/fill `evidence-gate2.example.json` externally and explicitly `Accept -Gate 2`
+under the user's accepted limited scope. This is local and starts no gateway
+deployment.
 
 ## Gate 3 — gateway, final ingress and browser proof
 
 Requires accepted gate2 evidence and a separate gate3 Approve.
 
 ```powershell
-& $proof -Action Preflight -Gate 3 -TargetFile $target -Cloud `
-  -SwaDeployClient 'C:\APPROVED_EXISTING_TOOL\StaticSitesClient.exe' -SwaDeployClientSha256 'APPROVED_64_HEX_SHA256'
+& $proof -Action Preflight -Gate 3 -TargetFile $target -Cloud
 & $proof -Action Preview -Gate 3 -TargetFile $target -Cloud
 & $proof -Action Apply -Gate 3 -TargetFile $target -Cloud -Apply -Acknowledgement $group
-& $proof -Action Publish -Gate 3 -TargetFile $target -Cloud -Apply -Acknowledgement $group `
-  -SwaDeployClient 'C:\APPROVED_EXISTING_TOOL\StaticSitesClient.exe' -SwaDeployClientSha256 'APPROVED_64_HEX_SHA256'
+& $proof -Action Publish -Gate 3 -TargetFile $target -Cloud -Apply -Acknowledgement $group
 & $proof -Action Finalize -Gate 3 -TargetFile $target -Cloud -Apply -Acknowledgement $group
 & $proof -Action Readback -Gate 3 -TargetFile $target -Cloud
 & $proof -Action Verify -Gate 3 -TargetFile $target -Cloud
@@ -313,19 +285,20 @@ Publish generates a static bundle/config externally: SWA service-tag networking,
 required exact FDID, allowed gateway forwarded host, no cache, no SPA fallback
 or SWA API linkage. No API/auth/missing asset is rewritten to successful HTML.
 The SWA publishing token is retrieved only in this explicit operation, put into
-`SWA_CLI_DEPLOYMENT_TOKEN`/native `DEPLOYMENT_TOKEN` process environment, inherited
+`SWA_CLI_DEPLOYMENT_TOKEN` process environment, inherited
 by the publishing process (not command arguments/files/keychain), then **cleared
-even on failure**. Both stdout/stderr are captured and suppressed, including
-errors. Only the approved existing hash-checked native deployment client runs,
-with zero command arguments and build-skipping environment inputs; no SWA CLI,
-login, binary-download/version-discovery or keychain path is entered. Missing
-client/hash stops locally during Preflight, **before any gate3 cloud read or
-paid provisioning**. Successful preflight records the reviewed path/hash bound
-to the run/package; Preview/Apply/Finalize revalidate it, and Publish must match
-that same reviewed executable/hash before token retrieval. Obtain separate
-tooling approval first if it is missing; no download/install is performed.
-Publisher non-secret environment
-inputs are restored; credentials are always cleared.
+even on failure**. Raw stdout/stderr are suppressed. A failed publisher reports
+only a bounded diagnostic tail with the publishing token, URLs and opaque values
+redacted; other external operations retain full output suppression.
+The adapter runs the pinned official CLI's standard
+`swa deploy <bundle> --env production --swa-config-location <bundle> --no-use-keychain`
+command via its installed Node entry point. There is no interactive login,
+preview environment, global CLI or custom native-client environment adapter.
+Missing/mismatched local CLI stops before cloud discovery. Preflight binds
+its path/version/hash and Node executable to the run/package; later operations
+revalidate those inputs before token retrieval. The standard CLI may obtain
+its native publisher during this explicitly approved Publish operation.
+Logging settings are restored; credentials are always cleared.
 
 Finalize changes callback to **gateway only**, removes obsolete direct callback,
 uses Easy Auth Standard forwarded-proxy handling, sets exact HTTPS Origin,
@@ -337,27 +310,75 @@ health) are Easy Auth protected. Both origins have one origin/no probe settings;
 no public health-probe exception exists. Effective probe settings must be absent
 in readback, otherwise stop for compatibility review rather than exempt health.
 
-Use the generated `gatewayHost` in separate main/guest/anonymous/unadmitted
-profiles. Every UI action is explicit. API output is bounded, textContent-only;
-401/403/unexpected HTML/status/size clears private state and never retries a
-mutation. Page hide/show and logout clear private output; a conservative display
-expiry clears at five minutes from manual sign-in initiation (not a custom
-server session). Native images/downloads use same-origin cookies and a counted
-identity precheck, costing **two API requests each**. Browser-native asset size/
-download headers must be inspected manually; the PNG is shared synthetic
-content, not proof of per-user asset ownership. Download access can expire
-between precheck and dispatch; failure is not retried. Late prechecks or ledger
-reservations cannot repopulate a cleared/expired UI. The separate explicit
-**native expiry image probe** costs one counted cookie request without a
-precheck, uses a detached hidden image, and removes its source on completion,
-error, deadline or page clearing; it never displays/retains private content.
+### Short browser walkthrough
+
+For a separately approved Functions fixture repair after gateway finalization,
+review the changed package using `ReviewPackage` as above, then run
+`Publish -Gate 3 -FunctionsOnly -Cloud -Apply -Acknowledgement $group` with the
+same explicit target. This retains the current-stage approval, account,
+ownership, applied-gate and preflight guards; it does not replay gate1,
+publish the static UI or change ingress/authentication settings. Follow it
+with gate3 Readback before a browser retest. Existing evidence and all request
+reservations remain consumed; no automatic retry or acceptance is implied.
+
+The delay fixture sleeps for the full 60 seconds and returns synthetic JSON
+with `waitSeconds: 60` and the authenticated owner. It no longer requires a
+worker marker: two-worker experiments are excluded. For a minimal diagnostic
+or retest, reserve one sign-in and one delay globally, sign in at the gateway
+root, then navigate directly to `/api/proof/delay` once. The browser displays
+the synthetic JSON or error without DevTools; no core-check run is required.
+Native navigation is counted in the shared operator ledger, not the UI counter.
+Do not refresh/retry or reuse this as two-worker evidence.
+
+Finish deployment/readback/Verify **before** inviting the user to sign in.
+These are distinct commands, not permission to launch the whole gate. If a
+503 recurs, record it and use only the already-approved bounded 503 handling;
+do not begin a new forensic matrix or silently retry browser POSTs.
+
+Use the generated gateway root in isolated main/guest browser profiles.
+Private windows of one browser can share cookies; a new window alone is not
+an identity isolation control.
+
+| Pass | Explicit actions | Planned allowance |
+| --- | --- | --- |
+| Main | Sign in; Core checks; native image/download; Logout while active; immediately Check signed out. | 1 sign-in, 13 API |
+| Guest | Sign in; Core checks; native image/download; one Delay; one canonical Refresh; local cross-origin form; wait until the displayed expiry-check time, then Check expiry without another login/logout. | 1 sign-in, 15 API including 1 delay and 1 refresh |
+
+Core checks run at most seven sequential requests: identity, synthetic data,
+harmless same-origin JSON POST, PNG, download, missing API, missing static asset.
+They stop at the first unexpected result, compare owners, bound JSON to 16 KiB
+and PNG to 64 KiB, check real status/type/no-store/attachment headers and record
+byte sizes/timings. Missing routes must be 404, never successful HTML fallback.
+Native buttons separately demonstrate actual browser delivery and each cost
+two requests including their identity precheck. The shared PNG is synthetic,
+not evidence of real per-user photo isolation.
+
+Publish also generates external `browser-cross-origin.html`, **outside** the
+static bundle. Open this local file in the authenticated guest browser profile
+and click once. Its script only disables template/hosted/double submission;
+it makes no requests and reads no credentials. Require actual HTTP 403, not
+401/415. Easy Auth may reject before Python without `origin_rejected` JSON;
+record the boundary result without claiming a traced rejecting layer.
+
+The safe HTTP rows survive same-tab login/logout navigation in sessionStorage;
+private identities/bodies/cookies/tokens do not. Private UI clears on page
+hide/show, access loss, logout and the conservative five-minute display deadline.
+Copy the safe observations after each pass; confirm the main/guest identities
+while visible without exporting them. The expiry action requires a preceding
+successful core check and 305 seconds without another login/logout: logout's
+401 cannot count as expiry. Check signed out immediately after the active-session
+logout; its precheck prevents an already-expired session masquerading as logout.
+Delay/refresh are one attempt per profile/run, including failures. No polling,
+hidden sign-in, header editing, renewal or retry loop is installed.
 
 Verify spends five gate3 requests for gateway unauthenticated/valid forged
 principal checks and copied-FDID/forwarded-host/principal attempts at **both
 direct origins**; both direct hosts must be 403. It does not spend scarce refresh
 attempts on unauthenticated 401s or claim cookie-based CSRF/expiry success.
-Check JSON/errors/no-store/missing API/assets, main versus guest synthetic labels
-and no cross-profile retained UI/cached content manually within reserved caps.
+The two browser passes plan 28 API requests, two sign-ins, one refresh and one
+delay. Reserve them before dispatch, counting the delay's API request only once.
+Incidental browser duplicates or separately authorized recovery consume further
+allowance; the operator ledger, not these planned totals, remains authoritative.
 
 ### Refresh/expiry compatibility: must be tested live
 
@@ -383,49 +404,30 @@ Easy Auth and renews beyond original expiry, record incompatibility and stop;
 do not add WAF/new services/custom sessions or declare bounded renewal proven.
 No offline model of these transforms establishes actual gateway enforcement.
 
-Use at most eight total explicit refresh attempts (including gate2 attempts):
-canonical, trailing slash, mixed case, single encoded path (four UI buttons);
-one separately reserved layered-encoded path in browser DevTools;
-repeat canonical pre-expiry; canonical after original expiry; and retained
-guest after assignment removal. Inspect 403 while authenticated (401 after
-expiry is acceptable), no-store, no new/extended cookie lifetime, private
-access after original expiry, and fresh removed-guest admission failure.
-Record only attributes/times/booleans, not Set-Cookie values or HAR.
-If more attempts are needed, stop for renewed allowances rather than resetting.
+The reduced scope tests one canonical `/.auth/refresh` denial while signed in,
+then actual private-access expiry. It does **not** establish exhaustive alias
+normalization, immediate assignment revocation or restart/session survival.
+No removal exercise or DevTools-encoded refresh matrix is required.
 
-### Delay / two-worker proof
+### Single-worker duration and acceptance
 
 Reserve at most four delayed calls **globally**, including failed/cancelled ones.
 Click Delay explicitly: 60 seconds, app deadline90, origin120, client150.
 No duration/query loops, downstream work or detached server activity.
 
-```powershell
-& $proof -Action ScaleTwo -Gate 3 -TargetFile $target -Cloud -Apply -Acknowledgement $group
-& $proof -Action Readback -Gate 3 -TargetFile $target -Cloud
-& $proof -Action ObserveScale -Gate 3 -TargetFile $target -Cloud
-```
+Two-worker experiments are **skipped**. `ScaleTwo` and `ObserveScale` reject
+locally, even with cloud/mutation switches. Keep max1; actual readback must
+confirm it. No scale-out success is claimed.
 
-ObserveScale performs no load generation or cookie export: it instructs the
-bounded human two-profile/two-simultaneous Delay observation. Before dispatch
-reserve the two human delayed calls together. Start one Delay in each approved
-profile concurrently. Record only the two minimal hashed instance markers and
-timings; two distinct workers must actually be observed. Configured max2 alone
-is **unproven**. Stop at the allowance even if the platform doesn't scale.
-
-Explicitly restore even after an observation failure:
-
-```powershell
-& $proof -Action ScaleOne -Gate 3 -TargetFile $target -Cloud -Apply -Acknowledgement $group
-& $proof -Action Readback -Gate 3 -TargetFile $target -Cloud
-```
-
-Separately Restart and verify relevant browser/session claims within remaining
-allowances; no process-memory identity/session store exists. Gate3 Accept needs
-finalized ingress, restored max1, two observed hashed workers, delay≥60,
-bounded original expiry/removal/refresh and all other passed criteria. Use the
-external gate3 evidence example. Unproven/failed compatibility cannot be accepted
-as success: record a reviewed change/stop outcome instead. A final go/change/stop
-decision and real-app integration belong to the parent/user, not these scripts.
+Gate 3 evidence schema **2** requires `twoWorkers: skipped`, and
+`assignmentRemovalFreshSignin`, `refreshAliases`, `restart: not-tested`.
+Required gateway/forwarding/ingress/cache/native-delivery/CSRF/delay/logout/
+expiry/canonical-refresh criteria still must pass. Acceptance requires actual
+Apply/Readback/Verify, finalized ingress, latest max1 readback, delay >=60,
+observed 403/refresh denial/expiry and no retained private UI. Use the external
+gate 3 example; failed composition is a change/stop outcome, not a pass.
+The final go/change/stop decision and real-app integration remain separately
+approved by the user.
 
 ## Request ledger / browser limitations
 
@@ -443,8 +445,8 @@ any browser/navigation/DevTools request, including failed/cancelled ones:
 & $proof -Action HumanReserve -Gate 3 -TargetFile $target -Kind signin -Count 1 -Acknowledgement $group
 & $proof -Action HumanReserve -Gate 3 -TargetFile $target -Kind refresh -Count 1 -Acknowledgement $group
 # refresh also consumes API: reserve its API request separately.
-& $proof -Action HumanReserve -Gate 3 -TargetFile $target -Kind delay -Count 2 -Acknowledgement $group
-# delay reservation includes its two human API requests; do not reserve those twice.
+& $proof -Action HumanReserve -Gate 3 -TargetFile $target -Kind delay -Count 1 -Acknowledgement $group
+# delay reservation includes its one human API request; do not reserve it twice.
 ```
 
 Replace Gate3 with the **current** gate. Profile UI localStorage counters persist
@@ -508,10 +510,9 @@ Public documentation consulted during authoring (not deployment evidence):
   [CLI automatic download behavior avoided here](https://github.com/Azure/static-web-apps-cli/blob/main/src/core/deploy-client.ts),
   [single-origin probes](https://learn.microsoft.com/en-us/azure/frontdoor/health-probes).
 
-Remaining composed live checks: actual East US max1/max2 Flex availability and
-512 MiB startup; MI-only storage/Entra publishing and direct secretless FIC
-bootstrap; no-probe effective settings; forwarded callback/removal of direct
-callback; SWA deployment client/token hygiene; real retained cookie expiry/
-refresh aliases/guest assignment behavior; negative ingress headers; observed
-two workers. These are execution/acceptance prerequisites, not authoring success
-claims or permission to begin cloud work.
+Remaining composed live checks: no-probe effective settings, gateway-only
+callback/forwarding, SWA publishing, protected native delivery/no-cache,
+negative ingress headers, canonical refresh denial, logout/expiry and the
+single 60-second request. Two-worker, restart, removal and exhaustive refresh
+experiments are excluded, not successful. Offline checks do not authorize
+cloud execution or establish those composed live outcomes.

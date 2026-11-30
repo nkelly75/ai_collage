@@ -1,4 +1,5 @@
 {
+  "schema": 2,
   "runId": "REPLACE_FROM_MANIFEST",
   "gate": 2,
   "packageHash": "REPLACE_FROM_MANIFEST",
@@ -7,12 +8,13 @@
     "directCallback": "unproven",
     "mainAndGuest": "unproven",
     "unauthenticated401": "unproven",
-    "unadmitted403": "unproven",
+    "unadmitted403": "not-tested",
     "forgedHeaders": "unproven",
     "csrf": "unproven",
-    "logout": "unproven",
-    "restart": "unproven",
-    "expiryRemoval": "unproven",
+    "logout": "not-tested",
+    "restart": "not-tested",
+    "expiryRemoval": "not-tested",
+    "sessionExpiry": "unproven",
     "refreshBounded": "pending-gate3",
     "chargesRetention": "unproven"
   },
@@ -21,10 +23,8 @@
     "cookieSecure": false,
     "cookieHttpOnly": false,
     "cookieSameSite": "Lax",
-    "cookieLifetimeSeconds": 0,
-    "expiryOriginalBounded": false,
-    "freshRemovedSigninDenied": false,
-    "noPrivateUiRetained": false,
-    "sessionRestartVerified": false
+    "configuredCookieLifetimeSeconds": 0,
+    "sessionExpiryObserved": false,
+    "crossOriginHttpStatus": 0
   }
 }

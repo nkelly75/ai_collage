@@ -133,16 +133,18 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(self.call("data", method="POST").status, 405)
         self.assertEqual(self.call("missing").status, 404)
 
-    def test_delay_fixed_with_hashed_marker_no_real_wait(self):
+    def test_delay_succeeds_without_platform_worker_markers_no_real_wait(self):
         waits = []
         async def sleep(seconds):
             waits.append(seconds)
-        with patch.dict(os.environ, {"WEBSITE_INSTANCE_ID": "private-host-identifier"}):
-            value = json.loads(self.call("delay", sleep=sleep).body)
+        with patch.dict(os.environ, {}, clear=True):
+            result = self.call("delay", sleep=sleep)
+        value = json.loads(result.body)
         self.assertEqual(waits, [60])
-        self.assertEqual(value["waitSeconds"], 60)
-        self.assertEqual(len(value["instance"]), 16)
-        self.assertNotIn("private-host", json.dumps(value))
+        self.assertEqual(result.status, 200)
+        self.assertEqual(result.headers["Cache-Control"], "no-store")
+        self.assertEqual(value, {"synthetic": True, "waitSeconds": 60,
+                                 "owner": json.loads(self.call("identity").body)["owner"]})
 
     def test_refresh_denied_is_protected(self):
         result = self.call("refresh-denied")

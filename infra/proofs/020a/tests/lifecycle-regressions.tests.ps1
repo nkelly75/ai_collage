@@ -99,19 +99,22 @@ Reject { Get-PreviewInventory 3 (@(@{ resourceId = "$siteId/config/unfamiliar"; 
 # Missing publisher checks happen locally before any account/inventory reads.
 $script:externalCalls = 0
 function Invoke-Az { param([string[]]$Arguments); $script:externalCalls++; throw 'No cloud call expected.' }
-Reject { Get-GatewayPublisherPrerequisite 'Preflight' '' '' }
-Reject { Get-GatewayPublisherPrerequisite 'Apply' '' '' }
+$assertPublisher = ${function:Assert-PublishingClient}
+function Assert-PublishingClient { throw 'OFFLINE missing local CLI.' }
+Reject { Get-GatewayPublisherPrerequisite 'Preflight' }
+Reject { Get-GatewayPublisherPrerequisite 'Apply' }
 Reject { Invoke-Preflight 3 }
 Check ($script:externalCalls -eq 0) 'Missing publisher must fail before cloud discovery.'
-$localExe = Join-Path $script:RepositoryRoot 'api\.venv\Scripts\python.exe'
-$hash = (Get-FileHash -LiteralPath $localExe -Algorithm SHA256).Hash
-$review = Get-GatewayPublisherPrerequisite 'Preflight' $localExe $hash
-Check ($review.path -eq $localExe -and $review.sha256 -eq $hash) 'Preflight publisher path/hash not validated.'
-$script:State.publisherPreflight = @{ path = $review.path; sha256 = $review.sha256; runId = $script:State.runId; packageHash = $script:State.packageHash }
-$appliedReview = Get-GatewayPublisherPrerequisite 'Apply' '' ''
-Check ($appliedReview.sha256 -eq $hash) 'Apply must require the exact reviewed publisher.'
+Set-Item Function:\Assert-PublishingClient $assertPublisher
+$review = Get-GatewayPublisherPrerequisite 'Preflight'
+Check ($review.path.StartsWith($script:PackageRoot) -and $review.version -match '^\d+\.\d+\.\d+$') 'Preflight must require the proof-local pinned CLI.'
+$script:State.publisherPreflight = $review.Clone()
+$script:State.publisherPreflight.runId = $script:State.runId
+$script:State.publisherPreflight.packageHash = $script:State.packageHash
+$appliedReview = Get-GatewayPublisherPrerequisite 'Apply'
+Check ($appliedReview.sha256 -eq $review.sha256) 'Apply must require the exact reviewed publisher.'
 $script:State.publisherPreflight.sha256 = '0' * 64
-Reject { Get-GatewayPublisherPrerequisite 'Apply' '' '' }
+Reject { Get-GatewayPublisherPrerequisite 'Apply' }
 Check ($script:externalCalls -eq 0) 'Publisher revalidation must remain local.'
 
 $hostSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\bicep\host.bicep') -Raw
@@ -282,4 +285,50 @@ Check ($script:patchedWeb.implicitGrantSettings.enableIdTokenIssuance -eq $true 
     $script:patchedWeb.implicitGrantSettings.enableAccessTokenIssuance -eq $false -and
     $script:patchedWeb.redirectUris.Count -eq 1 -and
     $script:patchedWeb.redirectUris[0] -eq 'https://gateway.invalid/.auth/login/aad/callback') 'Gateway callback replacement must retain hybrid ID-token issuance.'
+# Run the entry point with its imported boundaries mocked, retaining real guards.
+$entrySource = [IO.File]::ReadAllText((Join-Path $script:PackageRoot 'proof.ps1'))
+$entry = [scriptblock]::Create(($entrySource -replace '(?m)^\. \(Join-Path \$PSScriptRoot ''[^'']+''\)\r?\n', ''))
+$script:State = @{
+    stage = 3; accepted = @{ '2' = @{} }; finalized = $true
+    approvals = @{ '3' = @{ expiresUtc = [DateTime]::UtcNow.AddHours(1).ToString('o') } }
+    operations = @(
+        @{ gate = 3; action = 'Preflight'; status = 'succeeded' },
+        @{ gate = 3; action = 'Apply'; status = 'succeeded' }
+    )
+}
+$script:repairPublishes = 0
+$script:externalCalls = 0
+function Read-Target { param([string]$Path); return $script:Target }
+function Open-State { param([hashtable]$Target, [switch]$Initialize, [string]$PreviousPackageHash) }
+function Assert-Account { $script:externalCalls++ }
+function Assert-OwnedInventory { $script:externalCalls++ }
+function Publish-Functions { $script:repairPublishes++ }
+function Publish-Static { throw 'Static publishing must not run for a Functions-only repair.' }
+function Get-GatewayPublisherPrerequisite { throw 'No SWA tooling or token is needed for a Functions-only repair.' }
+function Add-Operation {
+    param([int]$Gate,[string]$Action,[string]$Status,[object]$Details)
+    $script:State.operations += @{ gate = $Gate; action = $Action; status = $Status }
+}
+$repairArgs = @{
+    Action = 'Publish'; Gate = 3; TargetFile = 'C:\offline-target.json'
+    FunctionsOnly = $true; Acknowledgement = $script:Target.resourceGroup
+}
+Reject { & $entry @repairArgs -Apply }
+Reject { & $entry @repairArgs -Cloud }
+$script:State.finalized = $false
+Reject { & $entry @repairArgs -Cloud -Apply }
+$script:State.finalized = $true
+$script:State.accepted['3'] = @{}
+Reject { & $entry @repairArgs -Cloud -Apply }
+$script:State.accepted.Remove('3')
+Check ($script:repairPublishes -eq 0 -and $script:externalCalls -eq 0) 'Repair guards must reject before any publishing/account/inventory boundary.'
+& $entry @repairArgs -Cloud -Apply
+Check ($script:repairPublishes -eq 1 -and $script:externalCalls -eq 2) 'Finalized gate3 repair must check account/ownership and publish only Functions once.'
+Check ($script:State.operations[-1].action -eq 'PublishFunctionsRepair' -and
+    $script:State.operations[-1].status -eq 'succeeded') 'Record the repair distinctly from static publishing.'
+foreach ($invalid in @(@{ Action = 'Publish'; Gate = 1 }, @{ Action = 'Finalize'; Gate = 3 })) {
+    $failure = $null
+    try { & $entry @invalid -FunctionsOnly } catch { $failure = $_.Exception.Message }
+    Check ($failure -eq 'FunctionsOnly is only for an explicitly reviewed gate3 Publish repair.') 'FunctionsOnly must reject other actions/gates explicitly.'
+}
 Write-Host "Offline lifecycle regressions: $checks passed; only mocked cloud calls."

@@ -68,7 +68,7 @@ function Read-Target {
 
 function Get-PackageHash {
     $lines = Get-ChildItem -LiteralPath $script:PackageRoot -File -Recurse |
-        Where-Object { $_.FullName -notmatch '\\(__pycache__|\.offline)\\' } |
+        Where-Object { $_.FullName -notmatch '\\(__pycache__|\.offline|node_modules)\\' } |
         Sort-Object FullName | ForEach-Object {
             "$($_.FullName.Substring($script:PackageRoot.Length)):$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
         }
@@ -83,7 +83,7 @@ function Save-State {
 }
 
 function Open-State {
-    param([hashtable]$Target, [switch]$Initialize)
+    param([hashtable]$Target, [switch]$Initialize, [string]$PreviousPackageHash)
     $script:Target = $Target
     [IO.Directory]::CreateDirectory($Target.stateDirectory) | Out-Null
     $script:StateLock = [IO.File]::Open((Join-Path $Target.stateDirectory 'operation.lock'),
@@ -106,9 +106,35 @@ function Open-State {
             throw 'Manifest target mismatch; do not adopt or migrate another run.'
         }
         if ($script:State.packageHash -ne (Get-PackageHash)) {
-            throw 'Package changed since Init. Review changes and start a new isolated run; accepted evidence is immutable.'
+            if ($PreviousPackageHash -notmatch '^[A-Fa-f0-9]{64}$' -or $PreviousPackageHash -cne $script:State.packageHash) {
+                throw 'Package changed. Use explicit offline ReviewPackage with the previous hash after reviewing changes; accepted evidence is immutable.'
+            }
         }
     }
+}
+
+function Review-Package {
+    param([int]$Gate, [string]$PreviousPackageHash, [string]$Acknowledgement)
+    if ($Acknowledgement -cne $script:Target.resourceGroup -or $Gate -ne $script:State.stage -or
+        $PreviousPackageHash -cne $script:State.packageHash) { throw 'Package review requires the exact group, current stage and previous hash.' }
+    $hash = Get-PackageHash
+    if ($hash -eq $PreviousPackageHash) { throw 'No package change to review.' }
+    $backup = "manifest.before-review-$($PreviousPackageHash.Substring(0,12)).json"
+    $backupPath = Join-Path $script:Target.stateDirectory $backup
+    if (Test-Path -LiteralPath $backupPath) { throw 'Package review snapshot already exists; inspect it before retrying.' }
+    Copy-Item -LiteralPath (Join-Path $script:Target.stateDirectory 'manifest.json') -Destination $backupPath -ErrorAction Stop
+    $script:State.packageHash = $hash
+    if ($script:State.approvals.ContainsKey([string]$Gate)) {
+        $script:State.approvals[[string]$Gate].packageHash = $hash
+    }
+    $script:State.previews.Remove([string]$Gate)
+    $script:State.Remove('publisherPreflight')
+    Add-Operation $Gate 'ReviewedPackageRepair' 'succeeded' @{
+        fromHash = $PreviousPackageHash; toHash = $hash
+        snapshot = $backup
+        acceptedEvidencePreserved = $true; countersAndExpiryPreserved = $true
+    }
+    Write-Host "Offline package review recorded: $hash. No cloud call, allowance reset or retention extension."
 }
 
 function Assert-Stage {
@@ -144,7 +170,7 @@ function Add-Operation {
 
 function Invoke-ProcessSafe {
     param([string]$File, [string[]]$Arguments, [string]$WorkingDirectory = $script:PackageRoot,
-          [int]$TimeoutSeconds = 600)
+          [int]$TimeoutSeconds = 600, [string[]]$SensitiveValues = @())
     if (-not (Test-Path -LiteralPath $File)) { throw 'Required existing executable missing. No installation is performed.' }
     if (Get-Variable OperationClock -Scope Script -ErrorAction SilentlyContinue) {
         $remaining = 600 - [int]$script:OperationClock.Elapsed.TotalSeconds
@@ -182,9 +208,25 @@ function Invoke-ProcessSafe {
             throw 'Operation deadline exceeded; inspect deployment state explicitly before repeating.'
         }
         $output = $stdout.GetAwaiter().GetResult()
-        $null = $stderr.GetAwaiter().GetResult()
+        $errorOutput = $stderr.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 0) {
-            throw "External operation failed (exit $($process.ExitCode)); stdout/stderr suppressed to protect credentials."
+            $diagnostic = ''
+            if ($SensitiveValues.Count) {
+                $safe = $output + $errorOutput
+                foreach ($value in $SensitiveValues) {
+                    if ([string]::IsNullOrWhiteSpace($value)) { throw 'Empty diagnostic redaction value; raw output suppressed.' }
+                    $safe = [regex]::Replace($safe,[regex]::Escape($value),'[REDACTED]',
+                        [Text.RegularExpressions.RegexOptions]::IgnoreCase)
+                }
+                $safe = [regex]::Replace($safe,'https?://[^\s]+','[URL OMITTED]')
+                $safe = [regex]::Replace($safe,'[A-Za-z0-9_+/=-]{40,}','[OPAQUE VALUE OMITTED]')
+                $safe = [regex]::Replace($safe,'\x1b\[[0-9;]*m','')
+                $lines = @($safe -split '\r?\n|\r' |
+                    Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+                    Select-Object -Last 12 | ForEach-Object { $_.Substring(0,[Math]::Min(240,$_.Length)) })
+                if ($lines.Count) { $diagnostic = ' Redacted publisher diagnostic: ' + ($lines -join ' ') }
+            }
+            throw "External operation failed ($([IO.Path]::GetFileName($File)), exit $($process.ExitCode)); raw stdout/stderr suppressed.$diagnostic"
         }
         return $output
     } finally { $process.Dispose() }

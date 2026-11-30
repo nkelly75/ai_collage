@@ -1,13 +1,21 @@
 # 020a: Isolated hosting and authentication proof
 
-**Status:** Gates 1 and 2 are user-accepted with recorded limitations.
+**Status:** Gates 1, 2 and 3 are user-accepted as a successful bounded proof
+with recorded limitations.
 The user agreed to gate 2's bounded learning closeout on 2026-11-30 rather
 than continuing the exhaustive browser checklist; see the
 [closeout and evidence](020a_results.md#gate-2-closeout-user-accepted-learning-result).
-The strict execution checker/manifest has not yet been aligned with that
-revised acceptance. Document gate 2 first, wait for the user's commit, then
-prepare the reduced gate 3 offline. Two-worker experiments are excluded.
-Gate 3 cloud execution and real-application integration remain separately gated.
+The checker/manifest now records that revised acceptance.
+[Reduced gate 3 preparation](020a_results.md#gate-3-preparation-completed-offline)
+is complete, and the user-triggered gateway deployment, official CLI publishing,
+finalization and automated negative checks have succeeded. See
+[gate 3 execution](020a_results.md#latest-gate-3-browser-results-2026-11-30).
+Main/guest browser results and the successful repaired 60-second request are
+recorded; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof)
+records explicit successful closure on 2026-11-30. Retention will be discussed
+before the unchanged earliest cutoff, 2026-12-01 10:26 UTC.
+Two-worker experiments are excluded.
+Real-application integration remains separately gated.
 Necessary Python/npm dependency work for the
 remaining proof steps is separately approved as described below.
 
@@ -23,7 +31,9 @@ configuration, evidence, limitations and accounting.
 Establish whether Python Functions on Flex Consumption can support the proposed
 SWA/Front Door, Easy Auth and same-origin cookie arrangement before integrating
 the real collage application. Prefer managed identities and no runtime secrets.
-Use East US and the smallest instance reasonably expected to run the fixtures.
+Use East US for Functions/storage and the smallest instance reasonably expected
+to run the fixtures. The user approved East US 2 for the public SWA shell after
+live validation established that Static Web Apps does not support East US.
 
 Author the anticipated package in one separately approved offline pass, but
 deploy and learn through three user-triggered gates. A deployment success message
@@ -97,7 +107,7 @@ real application's Bicep and deployment scripts separately from this proof.
 
 | Setting | Draft selection / requirement |
 |---|---|
-| Region | East US for regional resources. Front Door is global. Verify selected offerings/runtime in the user-triggered preflight. |
+| Region | East US for Functions/storage; user-approved East US 2 for SWA because East US is unsupported. Front Door is global. Verify selected offerings/runtime in the user-triggered preflight. |
 | Resource boundary | One dedicated proof resource group, explicitly named and confirmed; reject existing development/Foundry groups and unrelated resources. No adoption by name alone. |
 | Runtime | Functions v4, Python 3.12, remote Linux build. Verify availability; no runtime/toolchain upgrade. Proof-scoped dependency installs are covered by the separate approval above. |
 | Compute | Flex Consumption, initially 512 MiB, zero always-ready instances and HTTP concurrency 1. This sizes stubs only, not the real renderer. If inadequate, stop and propose the next supported size. |
@@ -243,9 +253,9 @@ rejection and omitted native-asset metadata remain unperformed, not passed.
 This amendment supersedes the earlier exhaustive gate 2 checklist as a
 closeout requirement. Preserve its historical evidence and limitations.
 
-Align the authored acceptance checker/evidence examples during the next
-offline preparation, after the user's commit; do not invent observations to
-advance the manifest. No additional gate 2 live experiments are required.
+The schema 2 checker/examples and local acceptance are now aligned during
+offline preparation after the user's commit, without invented observations.
+No additional gate 2 live experiments are required.
 Retain a simple logout and basic refresh/expiry check in gate 3.
 
 ### Gate 3: Front Door, SWA and browser acceptance
@@ -280,8 +290,9 @@ The user-approved reduced pass requires the ordinary user-led gateway browser
 flow, private `<img>` and download requests, correct JSON/error content types,
 CSRF protection, a simple logout, basic refresh/expiry observations and the
 60-second response beyond SWA's limit.
-Use separate profiles for main and non-admin guest, and an anonymous/unadmitted
-profile for negative cases. Identity-labelled JSON and private responses must
+Use separate profiles for main and non-admin guest. Automated Verify covers
+anonymous/forged/direct-origin negatives; no extra unadmitted profile is required.
+Identity-labelled JSON and private responses must
 not leak through caching or retained UI state. The shared synthetic PNG tests authenticated delivery, not
 per-user asset ownership.
 
@@ -296,8 +307,8 @@ Before deploying, improve the existing `infra\proofs\020a\ui` so the grouped
 walkthrough shows safe statuses, timings and relevant headers directly,
 without DevTools header editing. Keep reusable/temporary test UI code under
 `infra\proofs\020a`; private manifests/evidence and generated configuration
-remain external. Align the authored stricter checker/examples before cloud
-execution. Preparation follows the user's gate 2 commit; this scope amendment
+remain external. The checker/examples are aligned and preparation completed
+after the user's gate 2 commit; this scope amendment
 does not itself authorize provisioning, publishing or broader service limits.
 
 ## Offline verification and evidence
@@ -329,13 +340,14 @@ no Application Insights/workspace pair is needed for this package.
 The resource-inventory limits below are upper bounds, not requirements to
 provision otherwise unnecessary diagnostics.
 
-Static publishing requires an explicitly approved, already-present native
-`StaticSitesClient.exe` and its SHA256. The package deliberately does not invoke
-SWA CLI deployment, which can implicitly download/update its publishing binary.
-No client was installed or publishing attempted during authoring. If the
-approved client is unavailable, stop before gate 3 provisioning and obtain
-separate tooling approval; do not download or change the deployment arrangement
-as an automatic fallback.
+After native-adapter publishing failures during gate 3, the user explicitly
+approved switching to a pinned, proof-local official SWA CLI installation.
+Its package manifest/lock and installed version/entry point are reviewed before
+cloud operations; npm installation is explicit, never an automatic fallback.
+Publish uses the CLI's standard production deployment and native-publisher
+download/cache workflow, with no interactive login or keychain persistence.
+Publishing credentials remain process-only. The earlier native-client
+acquisition and failed attempts remain recorded in the results.
 
 ## Proposed resource, request and spending limits
 

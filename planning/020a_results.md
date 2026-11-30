@@ -1,15 +1,338 @@
 # 020a: Authoring and proof results
 
-**Status:** Gate 1 is user-accepted and recorded in the execution manifest.
+**Status:** Gates 1, 2 and 3 are user-accepted and recorded in the execution manifest.
 On 2026-11-30 the user also accepted gate 2 as a bounded learning result with
 the limitations below, rather than continuing the exhaustive browser checklist.
-Gate 3 has not run; 020a and real-application deployment are not complete.
-The user will commit gate 2 progress before further offline gate 3 preparation.
+Gate 3 infrastructure, static publishing, finalization and automated negative
+checks have completed. Both main and guest browser sequences were performed:
+authentication/delivery, main logout, guest refresh denial, cross-origin denial
+and guest expiry succeeded. The guest 60-second fixture initially returned
+JSON 503; its confirmed worker-marker defect was repaired and the main-account
+delay-only retest succeeded at 16:32 UTC. The user explicitly closed gate 3 as
+successful at 16:37 UTC; the original failed attempts and limitations are retained.
+The bounded technical proof is successful. Resource-retention follow-up remains
+open; real-application integration/deployment is not authorized by this closeout.
+The proof now uses a pinned, proof-local official SWA CLI.
 Two-worker experiments are explicitly excluded.
 
 See the [brief](020a-hosting-and-authentication-proof.md),
 [020 parent](020-authentication-and-deployment.md) and
 [living design](../auth-deploy.md) for scope and approval boundaries.
+
+## Latest gate 3 browser results: 2026-11-30
+
+These are the **15:47-16:32 UTC real-browser results**, including the successful
+repaired delay retest, not just the earlier automated deployment checks.
+
+| Check | Main account | Guest account |
+| --- | --- | --- |
+| Gateway sign-in and seven core checks | Passed | Passed |
+| Actual blue-square display and PNG download | Passed | Passed |
+| Active logout followed by signed-out 401 | Passed | Not part of guest pass |
+| Canonical refresh denial | Not part of main pass | Passed: 403/no-store |
+| Local cross-origin form | Not part of main pass | Passed: Brave HTTP ERROR 403 |
+| Independent session expiry | Not part of main pass | Passed: 401/no-store at 349 seconds |
+| Full 60-second API response | **Passed: repaired delay-only retest at 16:32 UTC** | Original attempt failed: JSON 503/no-store after 60,258 ms; defect subsequently confirmed and repaired |
+
+**Cause confirmed at 16:19 UTC; repair deployed and retest passed:** direct browser navigation returned
+`{"error":"instance_marker_unavailable"}`. This was the fixture's own error
+after its sleep, not a gateway timeout. The repaired endpoint returned
+`{"synthetic":true,"waitSeconds":60,"owner":"0a0e917440f0f0a0feac7638"}`
+through the same gateway. This establishes the successful 60-second fixture
+beyond SWA's 45-second proxy constraint, not unlimited request duration.
+The main owner is now recorded; a gate 3 guest owner hash was not supplied.
+Gate 3 is explicitly accepted with these documented limitations; no further
+browser repeats are planned.
+
+Detailed evidence: [main pass](#main-account-brave-browser-pass),
+[guest pass and delay diagnosis](#guest-browser-sequence-and-delay-failure),
+and [remaining acceptance](#remaining-browser-acceptance).
+
+### Gate 3 closeout: user-accepted successful proof
+
+At **2026-11-30 16:37 UTC**, the user instructed: "Close gate 3 as succsesful.
+We'll discuss retention again before the cut-off tomorrow."
+The local `Accept -Gate 3` operation recorded acceptance at
+**16:38:01 UTC**, without a cloud request or any new test/deployment.
+The decision is **successful closure of the agreed bounded proof**, not
+production-reliability certification or approval to integrate/deploy the real
+collage application.
+
+Schema 2 evidence is retained externally as
+`files\020a-gate3-accepted-evidence-20261130.json`, bound to run
+`66b3e2e2-ca23-4592-9128-d52f8097caf8` and repaired package
+`0CB4CAD372185F7470C25364DA12ADC2881600A545F3C01861D681B80C559211`.
+Its SHA256 is
+`7947F43BB973F7EBADE8FD17FC4B76EE1A277AFE284A11F77476CDF8CF3FC270`.
+The persisted manifest/evidence hash was verified; accepted gate 1/2 evidence,
+all request counters and all approval expiries were preserved.
+
+Assignment removal, encoded refresh aliases and restart remain `not-tested`;
+two workers remain `skipped`, never passed. Earlier transient HTML 503s and
+the Functions publisher's exit 1 remain unexplained. The native cross-origin
+403's rejecting layer was not traced; exact 300-second expiry and a new pair
+of distinct gate 3 owner hashes were not demonstrated. The successful repaired
+60-second response has no independent stopwatch/header capture. None of these
+limitations is silently upgraded by acceptance.
+
+**Retention is unchanged:** resources and proof directory objects remain
+deployed/retained. The earliest existing cutoff is
+**2026-12-01 10:26:18 UTC**; the user plans to discuss retention before then.
+There is no renewal, automatic teardown, new test allowance or scheduled
+automation. Charges continue while resources are retained; actual dollar spend
+remains unverified. `chargesRetention: passed` records the reviewed budget and
+explicit decision to retain under the original cutoff, not proof of zero cost
+or a newly enforced spending cap. Resource/directory cleanup has not run.
+
+### Approved narrow follow-up
+
+The user approved a delay-only diagnostic on **2026-11-30 at 16:14 UTC**.
+Use a fresh sign-in in the ordinary main-account browser, then navigate directly
+to the existing gateway `/api/proof/delay` endpoint. This is the same protected
+60-second fixture used by the UI, not a bypass or shortened substitute.
+Native navigation lets the browser display its small synthetic JSON response,
+including the fixed error code that the UI discarded. No UI deployment,
+DevTools, seven-request core run, refresh, cross-origin or expiry repeat is
+needed. Dispatch once; retain any failure, and do not retry automatically.
+The response is synthetic fixture data, not cookies, tokens or principal headers.
+One sign-in and one delay request were reserved before handoff: shared totals
+are API **48/80**, sign-in **10/12**, delay **2/4**, refresh **1/8**.
+No cloud request was dispatched by that reservation, and no approval expiry
+was extended. Native navigation does not increment the UI's profile counters.
+
+## Gate 3 execution: browser results and delay failure
+
+The user explicitly triggered gate 3 after staging the preparation. Execution
+retained the same isolated group/run and existing Functions/storage/identities.
+Gate 3 review was recorded at **2026-11-30 14:25 UTC**, with its original
+**2026-12-01 14:25 UTC** expiry preserved through the repairs. The earlier
+retention review still expires first, **2026-12-01 10:26 UTC**. No implicit
+extension, teardown, two-worker experiment or application integration occurred.
+
+### Deployment findings and corrections
+
+- `Microsoft.Cdn` was initially unregistered. The user explicitly approved
+  subscription-wide registration; registration completed before provisioning.
+- SWA does not support East US. The user approved **SWA-only East US 2**;
+  Functions/storage remain East US. Preflight now checks advertised availability.
+  The first failed Apply had no deployment record or new resources.
+- The subsequent ARM deployment created SWA/Front Door and both enabled origins,
+  but `denyrefresh` and `privateorigin` failed because their origin override
+  ran before an enabled origin was ready. Both rules now explicitly depend on
+  the Functions origin. Corrected Apply reused the owned partial resources and
+  succeeded; no deletion or additional service was required.
+- Native-adapter publishing failures led the user to approve the standard
+  official SWA CLI instead. **2.1.0** is installed locally under the proof,
+  with **376 npm packages** including dependencies and an accompanying
+  `package-lock.json`. Nothing was installed globally; no Python environment changed.
+  Generated proof `node_modules` is ignored and excluded from package hashes.
+- The decisive verbose CLI error was **"Current directory cannot be identical
+  to or contained within artifact folders."** The adapter had launched the
+  publisher from `static-bundle`. It now runs from the proof source directory
+  and deploys only the separate generated bundle. Publishing then succeeded.
+  Credential retrieval was separately confirmed; token redaction was not
+  causing upload failures. Blanket output suppression did delay diagnosis.
+
+The manifest records **10 publishing starts, nine failures and one success**,
+including diagnostic attempts; these are not ten successful uploads.
+Earlier native-only failure details were not all captured, so they are not
+retroactively assigned a proven cause. The current publisher uses standard
+`swa deploy`, production environment, process-only deployment token and
+`--no-use-keychain`. Raw output remains suppressed; bounded diagnostic tails
+redact credentials, URLs and opaque values. No deployment token was written
+to repository files or deliberately persisted in evidence/session output.
+
+The gateway is
+`https://p020a-7c9e2a4f80b1-hmggewd9c4g3c8dx.z03.azurefd.net/`.
+Its real proof UI returned **HTTP 200** and loaded in the browser with working
+controls and **zero automatic API/auth requests**.
+
+### Final readback and automated boundaries
+
+Finalize and actual readback succeeded: gateway-only callback, exact HTTPS
+Origin, Standard forwarded-proxy handling, Front Door service tag **and exact
+FDID** on Functions ingress, no operator application-IP exception, and separate
+SCM policy retained. SWA's generated configuration restricts its origin to the
+same gateway. Effective single-origin/no-probe and no-cache guards passed;
+no public health or authentication exception was introduced. Max1,
+512 MiB/concurrency1, identity-backed storage and basic-auth-off remain intact.
+This does not establish an authenticated browser callback or session behavior.
+
+| Automated boundary | Actual result |
+| --- | --- |
+| Gateway anonymous health | 401. |
+| Gateway anonymous identity | 401 after bounded 503 recovery. |
+| Gateway forged principal headers | 401 after bounded 503 recovery. |
+| Direct Functions with copied gateway/principal headers | 403. |
+| Direct SWA with copied gateway/principal headers | 403. |
+
+The full counted response sequence was **401, 503, 401, 503, 401, 403, 403**.
+The two HTML 503s were **27 bytes**, approximately **60.5/62.5 seconds**,
+with `no-store`. Each failed check succeeded on its next attempt after the
+agreed ten-second backoff; the three-attempt/10-and-20-second cap was not
+exceeded. The failures remain recorded, not erased or counted as passes.
+No restart or configuration relaxation was used, and the underlying 503
+cause is still not established.
+
+At automated handoff, shared counters were: gate 1 **12/20**, gate 2 **7/30**,
+gate 3 **7/60**, human API **19/80**, sign-in **7/12**, refresh **0/8**,
+delay **0/4**. Management/deployment/publisher operations are separate from
+fixture counters. The planned browser passes still fit: **28 API requests,
+two sign-ins, one refresh and one delay**, with 33 API/three sign-in spare
+after that plan. Reserve before dispatch; failed/unused reservations are not
+refunded. Actual dollar spend remains unverified; **USD10 is a review ceiling,
+not an enforced billing cap**.
+
+Before handing over the main-account browser pass, **13 API requests and one
+sign-in** were reserved locally. The ledger therefore advances to human API
+**32/80**, sign-in **8/12**; no main-account action was clicked by the agent.
+Guest-pass allowances were not yet reserved at that handoff. The reservations cover core checks,
+native image/download, active logout and immediate signed-out check.
+
+Pre-browser full offline validation passed: **9** PowerShell parses, **98** mocked guards,
+**59** lifecycle regressions, **30** compiled forwarding/dependency checks,
+**4** Bicep compilations, **18** Python tests and **20** Node tests.
+The original browser-pass deployed/reviewed package was
+`03B3A8E57BE5607C3DF6012F70BA7F40CA6E1BB146F94FFD3D0ACF5B65A524D5`.
+Original gate 1/2 evidence, counters and approval expiries were preserved in
+guarded package-review snapshots. The agent performed no Git staging, commits
+or pushes; staging changed during the run and was not reset or overwritten.
+
+### Main-account Brave browser pass
+
+After initially pausing at handoff, the user opened the real gateway page in
+Brave and completed the main-account sequence. At **2026-11-30 15:47 UTC**,
+the user confirmed that the blue square displayed, the download worked, and
+the final page reported `PASS: signed-out, HTTP 401`. The public proof page
+remaining visible after logout is expected; it is not private API content.
+
+The user supplied safe HTTP observations at **15:48 UTC**, preserved externally
+as `files\020a-gate3-main-brave-20261130T154823.json`:
+
+| Main-pass observation | Actual result |
+| --- | --- |
+| Seven core checks | Identity, data, same-origin POST and both PNG checks returned 200; missing API and static asset returned 404. All seven reported passed and no-store. |
+| PNG checks | Image and download each returned image/png, 74 bytes, no-store; actual browser display/download were separately confirmed by the user. |
+| Native-delivery and active-logout identity prechecks | Three 200/application/json/no-store responses. |
+| Immediate signed-out check | 401/no-store, passed, following an active-session identity precheck. This is logout evidence, not independent expiry evidence. |
+
+No 503 appears in these observations. Recorded timed requests took 54-253 ms;
+the native deliveries and final signed-out row have no recorded timing.
+The rows do not include a hashed owner, so they do not establish distinct
+main/guest owners at gate 3. No cookie, token or DevTools evidence was requested.
+The existing main reservation covers this pass; it was not reserved again.
+
+### Guest browser sequence and delay failure
+
+At **2026-11-30 15:52 UTC**, before the guest browser walkthrough, the agent
+reserved **14 API requests plus one delay request, one sign-in and one refresh**.
+The delay also consumes one human API allowance: totals are human API **47/80**,
+sign-in **9/12**, delay **1/4**, refresh **1/8**. No guest browser result or
+cloud request was produced by that local reservation.
+
+At **16:06 UTC**, the user reported guest steps 1-4 were perfect, the delay
+returned 503, and steps 6-8 looked good. The user supplied safe HTTP observations
+at **16:07 UTC**, preserved externally as
+`files\020a-gate3-guest-brave-20261130T160736.json`.
+Although instructed to stop on the first unexpected result, the user completed
+the remaining sequence; preserve those actual observations, with no delay retry.
+
+| Guest observation | Actual result |
+| --- | --- |
+| Seven core checks | Five expected 200s and two expected 404s; all passed, no-store. |
+| Native image/download | User confirmed these steps worked; two identity prechecks were 200/application/json/no-store. |
+| Fixed 60-second delay | **503/application/json/no-store after 60,258 ms**. Not passed. |
+| Canonical refresh | 403/application/json/no-store, passed. |
+| Local native cross-origin form | User reported Brave's `HTTP ERROR 403` access-denied page. Rejecting layer was not traced. |
+| Independent expiry | 401/no-store, passed, **349 seconds after confirmed core authentication**, without a reported intervening logout/sign-in. Not an exact 300-second cutoff measurement. |
+
+This delay response differs from the earlier **HTML** 503s. The proof fixture
+itself sleeps for 60 seconds, then returns JSON 503 `instance_marker_unavailable`
+if neither `WEBSITE_INSTANCE_ID` nor `HOSTNAME` is available. An offline
+simulation with both variables absent reproduced that exact status/content-type/
+cache combination and a requested 60-second sleep (without actually waiting).
+The UI deliberately discarded the failing response body, so the live error code
+and missing-variable hypothesis remain **unconfirmed**. Do not equate this
+failure with the earlier platform failures or assume a gateway timeout:
+the template sets Front Door's timeout to 120 seconds (previous live readback
+passed), and both the Functions adapter and host use 90-second deadlines.
+No new cloud request, restart, configuration change or allowance was used for
+this offline diagnosis.
+
+### Remaining browser acceptance
+
+The original delay attempts remain recorded as failures. Direct browser navigation at
+**16:19 UTC** confirmed the exact `instance_marker_unavailable` error, resolving
+the hypothesis above without DevTools or a repeat of the successful checks.
+The user-supplied response is preserved externally as
+`files\020a-gate3-delay-direct-20261130T161933.json`.
+This identifies the fixture's post-sleep worker-marker requirement as the
+cause of this particular JSON 503, not the earlier unrelated HTML 503s.
+
+The narrow repair removes worker-marker dependence entirely from the
+60-second fixture: it still authenticates first, sleeps for the full 60 seconds,
+and returns the existing synthetic flag, wait duration and owner. No fake
+worker identifier or shortened wait is substituted; two-worker experiments
+remain excluded. The regression runs with both marker variables absent.
+The proof entry point now supports explicit `Publish -Gate 3 -FunctionsOnly`
+after finalization, using existing current-gate approval/account/ownership/
+preflight/applied-gate guards and the existing Functions publisher. It records
+`PublishFunctionsRepair` separately from SWA publishing. This permits the
+repair without replaying accepted gate1 or altering authentication/ingress.
+The repaired live delay outcome is recorded below.
+
+Repair validation passed: **18** offline Python fixture/SDK tests, **68**
+mocked lifecycle regressions (including finalized Functions-only routing and
+missing-cloud/apply/accepted-gate rejection), **98** mocked guards and the
+modified PowerShell entry-point parse. No dependency installation was needed.
+The reviewed repair package is
+`0CB4CAD372185F7470C25364DA12ADC2881600A545F3C01861D681B80C559211`.
+Review preserved all prior accepted evidence, counters and approval expiries.
+The Functions-only publishing command returned exit 1 with suppressed raw
+output. Instead of blindly publishing again, the agent used the supported
+`az functionapp log deployment list` command to inspect actual deployment
+state. The exact new deployment
+`288655f4-3750-4c0e-af71-3df9f2dc712c` was **complete, status 4 (success)**,
+ending at **16:23:43 UTC**. A second exact-ID check confirmed that result.
+The CLI failure remains recorded as failed; a distinct
+`FunctionsDeploymentReconciled` operation records Azure's successful deployment.
+The reason for the CLI's exit 1 is not established; no post-deployment-check
+explanation is asserted as fact, and no second upload was made.
+
+Actual gate3 readback after the attempt passed: 512 MiB, max1/concurrency1,
+identity-backed storage, basic authentication off, final gateway/callback/
+ingress/cache settings unchanged. There was no infrastructure Apply, static
+republish, explicit restart or authentication relaxation. The complete
+60-second browser response was still pending at deployment; deployment
+success alone was not counted as the long-request pass.
+
+Before handing over the repaired delay-only test, one more sign-in and delay
+were reserved. Shared totals are human API **49/80**, sign-in **11/12**,
+delay **3/4**, refresh **1/8**. One sign-in and one delayed call remain spare;
+failed/unused reservations were not refunded and approval expiries were not
+extended. The agent has sent no new authenticated fixture request.
+
+At **16:32 UTC**, the user supplied the repaired direct-browser response:
+`{"synthetic":true,"waitSeconds":60,"owner":"0a0e917440f0f0a0feac7638"}`.
+The exact response is preserved externally as
+`files\020a-gate3-delay-success-20261130T163242.json`.
+This is the fixture's successful response after its full awaited 60-second
+sleep; the returned owner was checked against the configured main identity.
+No independent stopwatch timing or HTTP-header capture was supplied for this
+native-navigation retest. It establishes successful authenticated delivery
+beyond the SWA proxy's 45-second limit on this gateway path, not an indefinite
+timeout guarantee. The existing reservation covers it; no counter was reset
+or incremented again. The original guest failure and diagnostic failure remain
+in the record. No additional browser pass is planned for this follow-up.
+
+The user accepted gate 3 at closeout with the following limitations. Gate 3
+distinct-owner evidence remains incomplete: the main owner is now recorded,
+but no guest owner hash was supplied; core checks did enforce within-session
+owner consistency. Assignment removal, encoded refresh aliases and restart remain
+honestly not-tested; two workers remain skipped. Schema 2 gate 3 evidence has
+been accepted without upgrading those fields. Main/guest sequences will not
+be repeated as part of this closed proof.
+Resources remain deployed, with the original review expiries unchanged.
 
 ## Gate 2 closeout: user-accepted learning result
 
@@ -57,11 +380,11 @@ exhaustive refresh-alias matrix and restart/session-survival experiment are
 not blocking requirements for this learning proof. Do not claim their
 outcomes or an exhaustive refresh-normalization guarantee.
 
-### Commit boundary and remaining preparation
+### Commit boundary: historical state before preparation
 
 This is documentation of user acceptance, not a fabricated strict-checker pass.
-The existing execution manifest still has only gate 1 formally accepted:
-the authored acceptance checker requires observations that were not performed.
+At this commit boundary the execution manifest had only gate 1 formally accepted:
+the authored acceptance checker required observations that were not performed.
 After the user's commit, offline gate 3 preparation must align the checker
 and evidence examples with the approved limited scope before any gate 3
 execution. Missing observations must remain explicitly unproven.
@@ -76,14 +399,97 @@ experiments are skipped; retain maximum 1 and do not claim observed scale-out.
 Gate 3 preparation follows the commit; cloud execution remains separately
 approved.
 
-Current shared reservations are sign-in **7/12**, human API **19/80**,
+Shared reservations at this boundary were sign-in **7/12**, human API **19/80**,
 refresh **0/8**, delay **0/4**. Automated usage is gate 1 **12/20**, gate 2
 **7/30**, gate 3 **0/60**; failed/unused reservations are not refunded.
-The latest reviewed package binding remains
+The reviewed package binding at this boundary was
 `FED11261BB4A2ADF526E1F3317E21DC835677CD4CACD6E2DDED3FA1C8460885C`.
 No new cloud/billing query was made. The existing review window still ends
 **2026-12-01 11:29 UTC**; acceptance does not extend retention or authorize
 automatic teardown. The guest account, assignment and consent remain in place.
+
+## Gate 3 preparation: completed offline
+
+After the user's `8922dca` (`020a after gate 2`) commit, the proof package now
+has a short main/guest walkthrough, one explicitly started seven-request core
+sequence, visible status/type/cache/byte/timing rows and a generated local native
+cross-origin form. The form template is tracked under `infra\proofs\020a\ui`;
+Publish generates its gateway-bound copy outside the hosted static bundle.
+Neither page automatically signs in or makes fixture requests. The core stops
+on the first unexpected result and never automatically retries a POST.
+
+Safe HTTP metadata survives same-tab logout navigation; private identities/
+bodies/cookies/tokens do not enter that storage. Expiry requires a previously
+authenticated control and a wait without login/logout; an anonymous/logout
+401 cannot masquerade as expiry. Logout first verifies an active identity.
+Private display clearing and generation guards also cover the new core flow.
+Delay and canonical refresh are one attempt per profile/run. Two-worker
+commands reject before cloud calls; no removal/restart/encoded-refresh matrix
+is required.
+
+Gate 2/3 evidence contract **schema 2** now matches the user-approved limited
+scope. Missing tests must remain `not-tested`, refresh is `pending-gate3` at
+gate 2, and two workers must be `skipped` at gate 3. Actual gateway/delivery/
+cache/CSRF/delay/logout/expiry/canonical-refresh evidence is still required;
+offline success does not fill those observations.
+
+Full offline validation passed: **9** PowerShell parses, **87** mocked guard/
+publisher checks, **59** lifecycle regressions, **28** actual-compiled-template
+forwarding checks, **4** Bicep compilations, **18** Python tests and **20** Node
+tests. New cases cover limited acceptance without fake waived passes, preserved
+package review, bounded core bodies, failure stopping, duplicate clicks, expiry/
+logout/refresh guards and safe metadata restoration. Validation output is saved
+in the external `020a-gate3-preparation-offline-validation.log`.
+
+The tested offline `ReviewPackage` action snapshotted the prior manifest as
+`manifest.before-review-FED11261BB4A.json`, then bound the reviewed package to
+`AA56556F6A8BB86E9FCBBF2061EA0CD5D9C57A1C8FF7A7828938420BB0D000AF`.
+The normal local `Accept -Gate 2` recorded the user's already-agreed closeout,
+using the existing browser/readback observations, not new live tests.
+The external `020a-gate2-limited-evidence.json` retains the 346/560-second expiry
+observations, configured 300-second lifetime and native boundary 403, without
+claiming an exact cutoff or a traced Python rejecting layer. Original observation
+files and archived gate 1 acceptance were left unchanged.
+
+Preservation checks confirmed unchanged stage **2**, target/run, counters,
+owned resources, outputs, directory/consent, host metadata and approval expiry.
+Only one offline package-review operation was appended and gate 2 acceptance
+was added. Shared reservations and the **2026-12-01 11:29 UTC** review expiry
+remain as recorded above. Gate 3 has no approval/deployment or consumed requests.
+No dependency installation, Git write, cloud/billing query, restart, admission
+mutation, Foundry call or real application-data change occurred.
+
+At preparation closeout, the native publishing client still needed supplying
+or explicit acquisition approval. It was not found on PATH or in the standard
+local `.swa\deploy` cache; this is
+not a claim about every filesystem location. The missing-client guard stops
+before any paid gate 3 provisioning. No native tool was downloaded silently.
+The [package walkthrough](../infra/proofs/020a/README.md#short-browser-walkthrough)
+plans two sign-ins and 28 API requests, including one delay and one refresh;
+these have **not** been reserved or executed. Composed live compatibility and
+the user's final go/change/stop decision remain pending.
+
+### Native SWA publisher acquired with explicit approval
+
+On 2026-11-30 the user authorized downloading the required SWA tooling.
+Only the official stable **Windows x64 native publisher** was downloaded;
+the full npm SWA CLI, emulator and global/toolchain dependencies were not
+installed. Microsoft's release metadata at `https://aka.ms/swalocaldeploy`
+selected build `a58ffd5ddfced557500b295844f2490acc313951`, published
+2026-10-29. The 75,946,420-byte download matched its official SHA256:
+`76FCF16FF5377A30BE0E0E691A50B384509A836264904C610D0ACE05893B0677`.
+
+The retained executable is
+`C:\Users\nkell\.swa\deploy\a58ffd5ddfced557500b295844f2490acc313951\StaticSitesClient.exe`.
+Its Windows x64 PE header and the existing offline publisher prerequisite
+check passed. Future gate 3 Preflight/Publish must explicitly use this path/hash;
+no floating automatic update was enabled. The acquisition record is external
+`020a-swa-publisher-acquisition.json`.
+
+The binary was not executed, so publishing/runtime compatibility remains a
+live proof, not a download result. No Azure preflight/deployment, token retrieval,
+sign-in, gate 3 approval or reservation, manifest change or Git write occurred.
+This resolves the local tooling prerequisite without starting gate 3.
 
 ## Authorization and preservation
 
