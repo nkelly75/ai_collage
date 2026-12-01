@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, listProjects, loadProject, request, saveProject } from './api'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessEvents, admitBrowserAccess, apiUrl, assetUrl, checkImageSession, clearBrowserAccess,
+  ApiError, listProjects, loadProject, request, saveProject } from './api'
 
 const size = { width: 1600, height: 900 }
 const detail = {
@@ -12,6 +13,7 @@ function response(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status })
 }
 beforeEach(() => { vi.useFakeTimers() })
+afterEach(() => { vi.unstubAllEnvs() })
 
 describe('bounded API requests', () => {
   it('includes response parsing in the read deadline', async () => {
@@ -24,6 +26,81 @@ describe('bounded API requests', () => {
     await vi.advanceTimersByTimeAsync(1)
     await result
     expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true)
+  })
+
+  describe('hosted request boundary', () => {
+    const identity = 'u-' + 'a'.repeat(64)
+    beforeEach(() => { vi.stubEnv('VITE_APP_MODE', 'Hosted'); admitBrowserAccess(identity) })
+
+    it('uses only same-origin cookie requests and binds native asset URLs to the admitted account', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(response(detail))
+      const project = await loadProject('trip', signal())
+      expect(fetch).toHaveBeenCalledWith(location.origin + '/api/projects/trip', expect.objectContaining({
+        credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+        headers: { 'X-Collage-Identity': identity },
+      }))
+      expect(project.photos[0].src).toBe(location.origin + '/api/projects/trip/photos/1?session_identity=' + identity)
+      expect(assetUrl('/api/projects/trip/proposals/P001/preview')).toContain('?session_identity=' + identity)
+      vi.stubEnv('VITE_API_BASE_URL', 'https://other.example')
+      expect(() => apiUrl('api/projects')).toThrow('same-origin')
+    })
+
+    it.each([401, 403])('clears private access for non-JSON platform HTTP %s without retrying a mutation', async (status) => {
+      const lost = vi.fn()
+      accessEvents.addEventListener('lost', lost)
+      try {
+        vi.mocked(fetch).mockResolvedValueOnce(new Response('<html>platform</html>', { status }))
+        await expect(saveProject('trip', size, files, signal())).rejects.toMatchObject({ status })
+        expect(lost).toHaveBeenCalledTimes(1)
+        await expect(listProjects(signal())).rejects.toMatchObject({ name: 'AbortError' })
+        expect(fetch).toHaveBeenCalledTimes(1)
+      } finally { accessEvents.removeEventListener('lost', lost) }
+    })
+
+    it('does not confuse Origin rejection with authentication loss', async () => {
+      const lost = vi.fn()
+      accessEvents.addEventListener('lost', lost)
+      try {
+        vi.mocked(fetch).mockResolvedValueOnce(response({ error: { code: 'forbidden_origin' } }, 403))
+          .mockResolvedValueOnce(response({ projects: [] }))
+        await expect(saveProject('trip', size, files, signal())).rejects.toMatchObject({ code: 'forbidden_origin' })
+        expect(await listProjects(signal())).toEqual([])
+        expect(lost).not.toHaveBeenCalled()
+      } finally { accessEvents.removeEventListener('lost', lost) }
+    })
+
+    it.each([200, 401])('discards late parsed responses from a prior account (HTTP %s)', async (status) => {
+      let finish!: (value: unknown) => void
+      let fail!: (cause: Error) => void
+      vi.mocked(fetch).mockResolvedValueOnce({
+        status, json: () => new Promise((resolve, reject) => { finish = resolve; fail = reject }),
+      } as Response)
+      const result = expect(listProjects(signal())).rejects.toMatchObject({ name: 'AbortError' })
+      await vi.advanceTimersByTimeAsync(1)
+      clearBrowserAccess()
+      admitBrowserAccess('u-' + 'b'.repeat(64))
+      const lost = vi.fn()
+      accessEvents.addEventListener('lost', lost)
+      try {
+        if (status === 200) finish({ projects: [{ project_id: 'old-account', canvas: size, photo_count: 2 }] })
+        else fail(new SyntaxError('old HTML'))
+        await result
+        expect(lost).not.toHaveBeenCalled()
+      } finally { accessEvents.removeEventListener('lost', lost) }
+    })
+
+    it('checks one session after native image failure and detects an account switch', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(response({ mode: 'Hosted', identity: 'u-' + 'b'.repeat(64) }))
+      const lost = vi.fn()
+      accessEvents.addEventListener('lost', lost)
+      try {
+        checkImageSession(); checkImageSession()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(fetch).toHaveBeenCalledTimes(1)
+        expect(vi.mocked(fetch).mock.calls[0][1]?.headers).toEqual({})
+        expect(lost).toHaveBeenCalledTimes(1)
+      } finally { accessEvents.removeEventListener('lost', lost) }
+    })
   })
 
   it('allows a slow PNG body to finish beyond ten seconds without another fetch', async () => {

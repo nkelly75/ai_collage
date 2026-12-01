@@ -9,8 +9,10 @@ This describes the current code, not a deployment plan. The
 [planning index](planning/README.md) tracks approval gates and implementation
 status; the [README](README.md) is the usage entry point.
 The proposed authentication/hosting design lives in [auth-deploy.md](auth-deploy.md);
-its hosted proof and application integration are not verified or implemented
-in the application. Separate [020a proof tooling](infra/proofs/020a/README.md)
+its hosted proof is separate from application deployment. The real API/UI
+implement Local/Hosted admission, owner-scoped persistence and session-loss
+behavior, verified offline; Azure ingress, permissions and session enforcement
+remain a 020c gate. Separate [020a proof tooling](infra/proofs/020a/README.md)
 contains synthetic Functions/UI and guarded infrastructure scripts, not a
 second collage implementation. It imports no collage packages and connects
 neither to application data nor Foundry; deployment remains user-triggered.
@@ -27,8 +29,8 @@ SWA CLI; this tooling is not an application dependency.
 | `ai_collage\storage` | Typed project/conversation persistence, logical record identities, proposal packages and backend-owned mutation guards. Local retains existing paths; Blob publishes immutable records through a leased head. Azure SDK imports stay in the Blob module. | [Contracts](ai_collage/storage/contracts.py), [LocalProjectStorage](ai_collage/storage/local.py), [BlobProjectStorage](ai_collage/storage/blob.py) |
 | `ai_collage\cli` | Command parsing and terminal presentation for engine, conversation and evaluation operations. | [Main CLI](ai_collage/cli/main.py), [chat](ai_collage/cli/chat.py) |
 | `ai_collage\evaluation` | Scripted conversation replay and offline assessment of saved evidence; tooling, not part of an ordinary web request. Live replay requires separate authorization. | [Replay](ai_collage/evaluation/replay.py), [assessment](ai_collage/evaluation/assess.py) |
-| `api` | Thin Azure Functions HTTP adapter and local host configuration/launcher. Selects Local/default or API-only development Blob storage and translates application results/errors into HTTP responses. | [Functions](api/function_app.py), [storage selection](api/storage_config.py), [launcher](api/start.ps1) |
-| `web` | React/TypeScript UI, temporary selection previews and API client for real saved projects, not another renderer or language interpreter. | [App](web/src/App.tsx), [API client](web/src/api.ts), [workspace](web/src/RealWorkspace.tsx) |
+| `api` | Thin Functions adapter: execution configuration, Easy Auth principal/admission and Origin checks, immutable per-request owner context, storage/service credential selection and HTTP translation. | [Admission](api/access.py), [Functions](api/function_app.py), [storage selection](api/storage_config.py), [launcher](api/start.ps1) |
+| `web` | React/TypeScript UI, admitted-session lifecycle, temporary selection previews and API client for real saved projects, not another renderer or language interpreter. | [Session](web/src/Session.tsx), [App](web/src/App.tsx), [API client](web/src/api.ts), [workspace](web/src/RealWorkspace.tsx) |
 
 ## How the entry points fit together
 
@@ -87,8 +89,9 @@ real backend state; unknown routes use the ordinary not-found page.
 
 1. `web\src\api.ts` sends selected files and project/canvas metadata as a
    multipart HTTP request.
-2. `api\function_app.py` checks the HTTP envelope, local Host/Origin and request
-   limits, parses metadata/file fields, then calls `ProjectFlow.create`.
+2. `api\access.py` validates explicit execution settings, Host, Hosted identity/
+   allowlist and mutation Origin before storage construction. The HTTP adapter
+   checks envelope/request limits, parses fields and calls `ProjectFlow.create`.
 3. `ai_collage\application\projects.py` locks the project ID, checks existence
    through `ProjectStorage` and stages uploaded streams in private temporary
    storage. It calls the existing
@@ -130,12 +133,31 @@ rather than arbitrary paths. Local preserves existing files and acceptance;
 Blob never reads local conversation records. The engine does not import storage
 or acquire agent/application dependencies.
 
-The API's request-scoped storage factory defaults to Local and imports no Azure
-storage implementation or credentials on that path. Explicit Blob mode uses
+The API requires explicit Local/Hosted execution mode. Local execution defaults
+to Local storage and imports no Azure storage implementation or credentials on
+that path. Explicit development Blob storage uses
 the same preparation and `ProjectStorage` contract with `BlobProjectStorage`,
 subscription-scoped `AzureCliCredential` and the fixed development container.
 SDK retries are disabled, with finite token/connection/read timeouts.
 CLI/replay do not use this API-side selection.
+
+Hosted execution requires the configured HTTPS gateway origin, Functions Host,
+tenant/object allowlist, private Blob target/namespace and designated user-assigned
+managed identity. Principal parsing is bounded and accepts one unambiguous
+tenant/object pair; full SHA-256 with a fixed domain prefix derives the internal
+owner key. Every route, including session and assets, checks admission before
+work. This consumes Easy Auth's protected principal, not a browser-selected
+identity or custom JWT implementation; trusted ingress must be enforced in Azure.
+An expected identity in a request header or native asset query is only an
+account-change rejection guard, never authority to select an owner.
+
+`ProjectStore`, private preparation, Local/Blob publication, lists, locks,
+leases, conversations and assets share that request's owner. Project metadata
+and Blob heads are version 4; layouts remain version 3. Wrong-scope metadata is
+rejected and older data is not migrated. CLI/local development retain `local-dev`.
+Hosted Blob and model credentials use only the explicit managed identity,
+without developer credential fallback. Local model credentials remain unchanged;
+all model work retains its existing opt-in and durable dispatch guards.
 
 The local launcher keeps Local as its default. Explicit `-StorageBackend Blob`
 supplies the recorded development target and stable `web-dev` namespace;
@@ -157,12 +179,12 @@ Metrics are disabled normally and never send telemetry.
 
 Blob publication initially uploads original photos and normal project/state
 records under a unique candidate attempt, then conditionally creates one strict
-**version-3 storage head** under `published`. The head references immutable
+**version-4 storage head** under `published`. The head references immutable
 project/photos, state/events, attempts, operations/selections and proposal/PNG/thumbnail
 packages with digests and byte sizes. Keys derive from logical identities inside
 the selected owner/project namespace. Older head versions are rejected; old evidence stays
 untouched. Proposal records use version 9; other conversation records remain version 8,
-and project/layout format 3 is unchanged.
+project metadata is version 4 and layout format remains 3.
 
 Each conversation mutation acquires a finite 60s lease on that head, with a
 bounded renewal helper while the request owns it. Every head update carries
@@ -331,9 +353,21 @@ The default root suite selects the Local storage tests without requiring Azure
 packages. Frontend tests remain under `web\src`. Suite/environment commands live
 in the [CLI guide](docs/cli-guide.md#verification) and [API README](api/README.md#offline-tests).
 
-The current host and default storage are local development facilities. Anonymous
-Functions routes and local-origin restrictions are not production
-authentication. Opt-in Blob storage supports the complete existing web workflow.
-Deployment packaging and authenticated cloud hosting remain future work;
+The launcher is strictly local development and rejects inherited Hosted/Azure
+identity settings. Functions route attributes remain anonymous because Hosted
+authentication is delegated to Easy Auth, then application admission/ownership
+is enforced in the adapter. Neither anonymous route attributes nor parsed
+headers establish trusted ingress by themselves.
+
+The public UI shell bootstraps Hosted admission through `/api/session` before
+mounting private routes. Fetches use same-origin cookie credentials; original
+photos, thumbnails and previews use the same protected origin. Central access
+loss unmounts private state, aborts requests, releases photo URLs and invalidates
+late responses. Logout warns only for unfinished work; saved unresolved work
+requires manual Check status after reopening. No cookie/token manager, browser
+draft persistence, automatic renewal or mutation replay is introduced.
+Vite's default production build is Hosted; explicit Local builds support
+loopback preview, and invalid/cross-origin Hosted configuration fails.
+Deployment packaging and real authenticated cloud verification remain future work;
 see the [API](api/README.md) and
 [UI](web/README.md) guides for current setup and limits.

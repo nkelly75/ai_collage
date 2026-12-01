@@ -729,7 +729,8 @@ def test_actual_payload_trims_optional_history_before_reserving(store, essential
     }
 
 
-def test_foundry_preserves_local_input_limit_error_without_credentials_or_dispatch(store, monkeypatch):
+@pytest.mark.parametrize("client_id", [None, "55555555-5555-4555-8555-555555555555"])
+def test_foundry_preserves_local_input_limit_error_without_credentials_or_dispatch(store, monkeypatch, client_id):
     pytest.importorskip("agent_framework")
     import httpx
     from ai_collage.agent.provider import FoundryModel
@@ -744,12 +745,23 @@ def test_foundry_preserves_local_input_limit_error_without_credentials_or_dispat
     async def no_dispatch(request):
         raise AssertionError("Oversized input must not reach HTTP dispatch")
 
-    monkeypatch.setattr("azure.identity.aio.DefaultAzureCredential", lambda **kwargs: OfflineCredential())
+    def credential(**kwargs):
+        if client_id:
+            assert kwargs == {"client_id": client_id, "retry_total": 0, "connection_timeout": 10, "read_timeout": 30}
+        else:
+            assert kwargs == {"exclude_interactive_browser_credential": True}
+        return OfflineCredential()
+
+    def wrong_credential(**kwargs):
+        pytest.fail("Credential selection used a fallback.")
+
+    monkeypatch.setattr("azure.identity.aio.DefaultAzureCredential", wrong_credential if client_id else credential)
+    monkeypatch.setattr("azure.identity.aio.ManagedIdentityCredential", credential if client_id else wrong_credential)
     monkeypatch.setattr("azure.identity.aio.get_bearer_token_provider", lambda *args: "offline")
     monkeypatch.setattr("httpx.AsyncHTTPTransport", lambda **kwargs: httpx.MockTransport(no_dispatch))
     requests = RequestLog(store, "limit")
     with pytest.raises(CollageError, match="conservative token bound") as failure:
-        asyncio.run(FoundryModel().complete(
+        asyncio.run(FoundryModel(managed_identity_client_id=client_id).complete(
             {"stage": "generation", "user_request": "x" * 60_000}, requests, "limit: generation",
         ))
     assert "ChatClientException" not in str(failure.value)

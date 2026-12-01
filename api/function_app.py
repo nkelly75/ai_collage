@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import os
 
 import azure.functions as func
 from pydantic import ValidationError
@@ -13,6 +12,7 @@ from ai_collage.application.conversation import ConversationFlow, GenerationRequ
 from ai_collage.storage.contracts import StorageOutcomeUnknown, StorageUnavailable
 from storage_config import conversation_flow, project_flow
 from request_metrics import measure_request
+from access import authorize
 
 
 MAX_BODY_BYTES = 160 * 1024 * 1024
@@ -24,15 +24,6 @@ def json_response(value: dict, status: int = 200, **headers: str) -> func.HttpRe
         json.dumps(value), status_code=status, mimetype="application/json",
         headers={"Cache-Control": "no-store", **headers},
     )
-
-
-def check_request(req: func.HttpRequest) -> None:
-    authority = os.environ.get("AI_COLLAGE_API_AUTHORITY", "127.0.0.1:7071")
-    origin = os.environ.get("AI_COLLAGE_UI_ORIGIN", "http://127.0.0.1:5173")
-    if req.headers.get("Host") != authority:
-        raise FlowError("forbidden_host", "Request Host is not the configured local API.", 403)
-    if req.method == "POST" and req.headers.get("Origin") not in {None, origin}:
-        raise FlowError("forbidden_origin", "Request Origin is not the configured local UI.", 403)
 
 
 def create_project(req: func.HttpRequest, flow: ProjectFlow) -> dict:
@@ -75,8 +66,8 @@ def dispatch(req: func.HttpRequest, operation: str) -> func.HttpResponse:
 
 def _dispatch_project(req: func.HttpRequest, operation: str) -> func.HttpResponse:
     try:
-        check_request(req)
-        with project_flow() as flow:
+        access = authorize(req)
+        with project_flow(access) as flow:
             if operation == "collection":
                 if req.method == "POST":
                     result = create_project(req, flow)
@@ -132,8 +123,8 @@ def json_body(req: func.HttpRequest) -> object:
 
 def _dispatch_conversation(req: func.HttpRequest, operation: str) -> func.HttpResponse:
     try:
-        check_request(req)
-        with conversation_flow() as flow:
+        access = authorize(req)
+        with conversation_flow(access) as flow:
             project_id = req.route_params["project_id"]
             if operation == "conversation":
                 return json_response(flow.detail(project_id))
@@ -179,6 +170,15 @@ async def dispatch_conversation(req: func.HttpRequest, operation: str) -> func.H
 @app.route(route="projects", methods=["GET", "POST"], auth_level=func.AuthLevel.ANONYMOUS)
 def projects(req: func.HttpRequest) -> func.HttpResponse:
     return dispatch(req, "collection")
+
+
+@app.route(route="session", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def session(req: func.HttpRequest) -> func.HttpResponse:
+    try:
+        access = authorize(req)
+        return json_response({"mode": access.settings.mode, "identity": access.owner_id})
+    except Exception as exc:
+        return request_error(exc)
 
 
 @app.route(route="projects/{project_id}", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)

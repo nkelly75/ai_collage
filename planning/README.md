@@ -197,9 +197,10 @@ Test UI code belongs under `infra\proofs\020a`; two-worker experiments are
 excluded. Retention follow-up remains open before the unchanged earliest cutoff,
 2026-12-01 10:26 UTC; real-application integration remains separately gated.
 [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md)
-is drafted for review, not implementation approval. It records the agreed
-admission/ownership, fixed-session and manual recovery behavior, proposed
-application changes and offline acceptance; deployment enforcement remains 020c.
+is **complete and closed with explicit user acceptance** following offline
+verification and successful user-led model-free local smoke; see
+[results](020b_results.md). Real deployment, trusted ingress, service
+permissions and session-policy enforcement remain separately gated in 020c.
 
 ## Planning records
 
@@ -245,7 +246,7 @@ and record 003 spans several feature increments.
 | [019d: Measured reads and stored thumbnails](019d-measured-read-and-thumbnail-improvements.md) | Complete and closed with user acceptance. | Metadata-only snapshots, targeted image reads, bounded GETs and stored thumbnails; later optimization remains separate. |
 | [020: Authentication and deployment](020-authentication-and-deployment.md) | Parent tracker; 020a offline authoring complete. | [Living design](../auth-deploy.md); application integration and deployment remain gated. |
 | [020a: Hosting and authentication proof](020a-hosting-and-authentication-proof.md) | All three gates user-accepted as a successful bounded proof with limitations; retention follow-up remains open. | [Gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof); no two-worker experiments or automatic real-application deployment. |
-| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Draft for review; implementation not approved. | Real API/UI identity, admission, owner-scoped persistence and session/recovery UX; offline acceptance, with hosted enforcement in 020c. |
+| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Complete and closed with explicit user acceptance following offline verification and successful user-led model-free local smoke. | [Results](020b_results.md); real API/UI admission, owner-scoped persistence and session/recovery UX, with hosted enforcement in 020c. |
 
 Historical status statements, instructions, and budgets apply only to their
 recorded increments. They do not authorize new implementation, service calls,

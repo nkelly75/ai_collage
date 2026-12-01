@@ -722,6 +722,122 @@ def scripted_send(flow, prompt):
     return submission, prepared, completed
 
 
+def test_two_owners_isolate_same_project_operations_assets_and_leases(blobs, tmp_path):
+    container, objects = blobs
+    owners = ["u-" + value * 64 for value in ("a", "b")]
+    flows = []
+    originals = generated_photos()
+    for index, owner in enumerate(owners):
+        store = ProjectStore(tmp_path / "scratch", owner)
+        storage = BlobProjectStorage(container, "owners", owner)
+        photos = []
+        for raw in originals:
+            with Image.open(io.BytesIO(raw)) as image:
+                image.putpixel((0, 0), (index * 200, 30, 70))
+                output = io.BytesIO()
+                image.save(output, format="PNG")
+                photos.append(output.getvalue())
+        ProjectFlow(store, storage).create(
+            ProjectSetup(project_id="proof", canvas={"width": 1200, "height": 1800}),
+            [io.BytesIO(raw) for raw in photos],
+        )
+        flows.append(ConversationFlow(store, ConversationSettings(live=True), ScriptedModel(), storage=storage))
+    first, second = flows
+    first_request, _, _ = scripted_send(first, PROMPTS[0])
+    scripted_send(first, PROMPTS[1])
+    action = SelectionSubmission(
+        action_id=str(uuid4()), proposal_id="P001", revision=first.detail("proof")["revision"],
+        abandon_pending=False,
+    )
+    first.select("proof", action)
+    assert second.detail("proof")["messages"] == []
+    for lookup in (
+        lambda: second.operation("proof", first_request.request_id),
+        lambda: second.selection("proof", action.action_id),
+        lambda: second.preview("proof", "P001"),
+        lambda: second.thumbnail("proof", "P001"),
+    ):
+        with pytest.raises(FlowError) as error:
+            lookup()
+        assert error.value.status == 404
+    assert first.preview("proof", "P001").startswith(b"\x89PNG")
+    assert first.thumbnail("proof", "P001").startswith(b"\x89PNG")
+    for flow in flows:
+        assert [item["project_id"] for item in ProjectFlow(flow.store, flow.storage).list()] == ["proof"]
+        assert flow.storage.completion("proof").schema_version == 4
+        assert flow.storage.load("proof")[0].schema_version == 4
+    assert ProjectFlow(first.store, first.storage).photo("proof", 1) != ProjectFlow(second.store, second.storage).photo("proof", 1)
+    pending = Submission(
+        request_id=first_request.request_id, prompt=PROMPTS[0], revision=second.detail("proof")["revision"],
+    )
+    prepared, created = asyncio.run(second.interpret("proof", pending))
+    assert created and prepared["status"] == "prepared"
+    assert first.operation("proof", first_request.request_id)["status"] == "completed"
+    assert first.detail("proof")["baseline"] == {"proposal_id": "P001"}
+    completed = asyncio.run(second.generate(
+        "proof", pending.request_id, GenerationRequest(revision=prepared["revision"]),
+    ))
+    assert completed["proposal_id"] == "P001"
+    scripted_send(second, PROMPTS[1])
+    assert first.preview("proof", "P001") != second.preview("proof", "P001")
+    assert second.detail("proof")["baseline"] == {"proposal_id": "P002"}
+    assert first.detail("proof")["baseline"] == {"proposal_id": "P001"}
+    same_action = SelectionSubmission(
+        action_id=action.action_id, proposal_id="P001", revision=second.detail("proof")["revision"],
+        abandon_pending=False,
+    )
+    assert second.select("proof", same_action)[1]
+    assert first.selection("proof", action.action_id)["status"] == "completed"
+    assert all(len(RequestLog(flow.store, "proof", persistence=flow.storage.conversation("proof")).attempts()) == 4
+               for flow in flows)
+    with first.storage.mutation("proof"), second.storage.mutation("proof"):
+        assert len(container.leases) == 2
+    assert not container.leases
+    third = BlobProjectStorage(container, "owners", "u-" + "c" * 64)
+    assert third.project_ids() == []
+    with pytest.raises(ProjectNotFound, match="Project not found"):
+        third.load("proof")
+    assert all(not flow.store.projects_dir.exists() and not flow.store.uploads_dir.exists() for flow in flows)
+    assert all(any(key.startswith(f"owners/users/{owner}/") for owner in owners) for key in objects)
+
+
+def test_owner_mismatch_and_old_head_fail_without_publication(blobs, prepared):
+    container, objects = blobs
+    scoped = BlobProjectStorage(container, "owners", "u-" + "a" * 64)
+    with pytest.raises(CollageError, match="identity mismatch"):
+        publish(scoped, prepared)
+    assert objects == {} and not container.uploads.called
+    local = BlobProjectStorage(container, "owners")
+    publish(local, prepared)
+    with pytest.raises(CollageError, match="identity"):
+        local.photo(prepared[1].model_copy(update={"owner_id": scoped.owner_id}), 1)
+    key = local.completion_key("trip")
+    original = objects[key]
+    head = json.loads(original)
+    for version in (3, 4.0, True):
+        head["schema_version"] = version
+        objects[key] = json.dumps(head).encode()
+        before = dict(objects)
+        with pytest.raises(ValidationError, match="Unsupported Blob head version"):
+            local.load("trip")
+        assert objects == before
+    objects[key] = original
+    objects[scoped.completion_key("trip")] = original
+    container.etags[scoped.completion_key("trip")] = "copied"
+    with pytest.raises(CollageError, match="Completion identity"):
+        scoped.load("trip")
+    head = json.loads(original)
+    head["owner_id"] = scoped.owner_id
+    objects[scoped.completion_key("trip")] = json.dumps(head).encode()
+    for source, raw in list(objects.items()):
+        if source.startswith(local.prefix + "candidates/"):
+            target = source.replace(local.prefix, scoped.prefix, 1)
+            objects[target] = raw
+            container.etags[target] = container.etags[source]
+    with pytest.raises(CollageError, match="Project owner"):
+        scoped.load("trip")
+
+
 def test_complete_blob_workflow_restarts_without_local_projects_and_preserves_snapshots(web_blob, tmp_path):
     flow, container, objects, originals = web_blob
     initial = flow.storage.conversation("proof")
@@ -1219,7 +1335,7 @@ def test_full_proof_journey_uses_normal_http_handlers_offline(blobs, tmp_path, m
     phase = "first-root"
 
     @contextmanager
-    def factory():
+    def factory(access):
         metrics = current()
         storage = (
             BlobProjectStorage(container, proof.namespace) if metrics is None

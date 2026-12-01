@@ -1,11 +1,13 @@
 import type { Photo } from './projects'
 import { useState } from 'react'
+import { checkImageSession } from './api'
 
 function Thumbnail({ photo }: { photo: Photo }) {
   const [failed, setFailed] = useState(false)
   return <figure className="photo-tile">
       {failed ? <span role="alert">Photo {photo.number} could not load.</span>
-        : <img src={photo.src} crossOrigin="anonymous" alt={`Photo ${photo.number}`} onError={() => setFailed(true)} />}
+        : <img src={photo.src} crossOrigin="anonymous" alt={`Photo ${photo.number}`}
+          onError={() => { setFailed(true); checkImageSession() }} />}
       <figcaption>{photo.number}</figcaption>
     </figure>
 }

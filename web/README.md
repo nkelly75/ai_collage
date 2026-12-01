@@ -32,7 +32,10 @@ npm run lint
 npm run build
 ```
 
-Build includes TypeScript checking, then bundles into `dist`.
+Build includes TypeScript checking, then bundles into `dist`. Its default is
+**Hosted**, with same-origin API/cookie delivery; development defaults to Local.
+`VITE_APP_MODE=Local|Hosted` can select explicitly. Hosted rejects
+`VITE_API_BASE_URL` rather than silently using loopback or another origin.
 Tests/lint are separate. `npm run dev` serves source with live updates;
 `npm run preview` serves the production build on loopback for inspection,
 not as a production server.
@@ -42,6 +45,7 @@ not as a production server.
 Stop the Vite development server with Ctrl+C first. From the repository root:
 
 ```powershell
+$env:VITE_APP_MODE = 'Local'
 $env:VITE_API_BASE_URL = 'http://127.0.0.1:7071'
 npm --prefix .\web run build
 npm --prefix .\web run preview -- --port 5173 --strictPort
@@ -51,6 +55,8 @@ Open **http://127.0.0.1:5173**, using the same browser/Network settings across
 rounds. The production bundle avoids React's development-only Strict Mode
 effect replay; preview still runs locally and is not Azure hosting.
 API configuration is captured when building, not when starting preview.
+Remove those two process variables before building for Hosted. Local API bases
+must be exact `http://127.0.0.1:<port>` origins.
 Use the separately restarted API with a fresh `-MetricsPath` and `-Live` omitted.
 The stored-thumbnail milestone requires fresh supported projects in an explicit
 fresh Blob namespace; old Proposal/head versions are archives, not readable trial
@@ -105,7 +111,9 @@ full images for the history list.
    the same experience from the API's Blob namespace; Vite needs no storage
    credentials or separate backend selector. `.\api\start.ps1 -StorageBackend Blob`
    uses the recorded development account and stable `web-dev` namespace;
-   `-BlobNamespace` selects a different workspace. Missing/invalid state and
+   `-BlobNamespace` selects a different workspace. Version-4 project metadata/
+   heads need a fresh namespace such as `web-v4` if `web-dev` contains old data;
+   preserve old namespaces rather than migrating them. Missing/invalid state and
    photo-load failures are visible. With live requests enabled, describe a
    layout using numbered photos or saved names, then **Send**. The UI shows
    **Understanding your request**, then the saved action/source/photo summary
@@ -139,6 +147,31 @@ full images for the history list.
 There is no browser storage or draft autosave. Leaving setup releases temporary
 photo URLs and cancels pending requests; server completion after navigation is
 still possible. Leaving/refreshing may discard unsaved choices, not saved data.
+
+## Hosted session behavior
+
+The same UI supports Hosted mode, verified offline in 020b but not yet deployed.
+Only the generic shell is public. `/api/session` must admit an identity before
+projects, images or mutation controls mount. Sign-in/out use fixed same-origin
+Easy Auth navigation; the browser stores no application token, private draft or
+recovery ledger. Signed-out and access-restricted screens are distinct;
+configuration failures offer explicit retry instead of a login loop.
+
+Fetches use same-origin cookie credentials and no-store. Photos, stored
+thumbnails, full previews and downloads use that same protected origin, without
+SAS/bearer URLs. Requests and native image URLs carry the opaque expected account
+key solely to reject an account mismatch, not to choose the owner. Image-load
+failure triggers one bounded session check, not an automatic image/model retry.
+
+Authentication loss clears private workspaces/dialogs, text/files and object
+URLs; aborts requests/polling; and discards late responses. Saved work remains
+safe; server work may still complete. There is no promise to clear an idle
+rendered page at the precise server deadline. Logout prompts only for unsent
+work or running/uncertain operations. After sign-in/reopen, unresolved work
+requires **Check status** before any explicit continuation, with no automatic
+upload, interpretation, generation or selection replay. Local keeps its
+sign-in-free workflow. Real routing, session lifetime/refresh/removal and
+main/guest isolation are 020c deployment acceptance, not mocked-browser results.
 
 The desktop workspace uses the available viewport height: the transcript
 scrolls inside its panel and Current collage shrinks to leave room for Send,

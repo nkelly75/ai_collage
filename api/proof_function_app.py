@@ -9,10 +9,10 @@ from storage_config import backend, blob_settings, project_flow
 
 
 @contextmanager
-def fixture_conversation_flow():
+def fixture_conversation_flow(access):
     if backend() != "blob" or blob_settings().ledger is None:
         raise RuntimeError("The proof entrypoint requires explicit isolated Blob proof accounting.")
-    with project_flow() as projects:
+    with project_flow(access) as projects:
         yield ConversationFlow(
             projects.store, ConversationSettings(live=True), ScriptedModel(), storage=projects.storage,
         )

@@ -4,6 +4,7 @@ import { Link } from './Link'
 import { ApiError, loadProject, saveProject } from './api'
 import { canvasPresets, projectIdError } from './projects'
 import type { Photo, Project } from './projects'
+import { useUnfinishedWork, useHostedSession } from './sessionContext'
 
 interface LocalPhoto extends Photo {
   status: 'loading' | 'ready' | 'error'
@@ -25,6 +26,8 @@ export function Setup({ onCreate, onUncertain }: {
   const pendingCreate = useRef('')
   const [busy, setBusy] = useState(false)
   const [lookupId, setLookupId] = useState('')
+  const hosted = useHostedSession()
+  useUnfinishedWork(Boolean(id || selected.length || busy || lookupId))
 
   useEffect(() => () => {
     pending.current?.abort()
@@ -199,7 +202,7 @@ export function Setup({ onCreate, onUncertain }: {
       </fieldset>
       <div className="setup-actions">
         {error && <Alert variant="warning" role="alert">{error}</Alert>}
-        <p>Photos and canvas settings will be saved locally by the backend without model requests. After creation, enable live conversation to request a collage.</p>
+        <p>Photos and canvas settings will be saved {hosted ? 'privately' : 'locally'} by the backend without model requests. After creation, enable live conversation to request a collage.</p>
         <p>Leaving while saving does not guarantee cancellation. Check the saved project before trying again.</p>
         <div className="d-flex flex-wrap gap-2">
           <Button type="submit" disabled={busy}>{busy ? 'Working...' : 'Create project'}</Button>

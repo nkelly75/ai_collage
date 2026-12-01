@@ -1,6 +1,7 @@
 # Local CLI Guide
 
-The current offline engine uses **layout/project format 3**. It imports original
+The current offline engine uses **layout format 3** and **project metadata
+version 4**. It imports original
 JPEG/PNG photos and deterministically renders editable JSON recipes, without
 credentials or model calls. See the [layout field guide](layout-format.md) for
 syntax and the [README](../README.md) for the project story.
@@ -24,12 +25,13 @@ Do not run the separate `temp-foundry-test` experiments as part of this workflow
 
 ## Fresh projects and old archives
 
-Format 1 and 2 projects and saved snapshots are **untouched archives**.
-Their PNGs remain viewable, but the CLI rejects their format; there is no
-migration. Do not edit their metadata or apply new recipes to them.
+Projects with older metadata, including version 3, are **untouched archives**.
+Their PNGs remain viewable, but the CLI rejects their metadata; there is no
+migration. Do not edit it or apply new recipes to archived projects.
+Authored/resolved layout format remains 3; ownership did not change rendering.
 
 The default data directory remains `.collage-data`. The commands below instead
-use a **fresh `.collage-data-v3` root** to avoid touching archived projects.
+use a **fresh `.collage-data-v4` root** to avoid touching archived projects.
 Both roots are ignored by Git. Put the global `--data-dir` option before the
 command and use the same root for every command in a workflow.
 
@@ -41,10 +43,10 @@ Selecting Blob for Functions does not change these commands or their data roots.
 ## Render the supplied photos
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 create --project portrait-demo --images .\photos\01_tower_bridge.jpg .\photos\02_breakfast.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 inspect --project portrait-demo
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project portrait-demo --layout .\examples\portrait_9x16.json
-Invoke-Item .\.collage-data-v3\users\local-dev\projects\portrait-demo\renders\v0001.png
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 create --project portrait-demo --images .\photos\01_tower_bridge.jpg .\photos\02_breakfast.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 inspect --project portrait-demo
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project portrait-demo --layout .\examples\portrait_9x16.json
+Invoke-Item .\.collage-data-v4\users\local-dev\projects\portrait-demo\renders\v0001.png
 ```
 
 The first recipe makes a 900x1600 (9:16) white canvas. Import order assigns
@@ -55,7 +57,7 @@ not stacking positions or content recognition.
 than deleting a previous project. To try the second 900x1200 (3:4) arrangement:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project portrait-demo --layout .\examples\portrait_3x4.json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project portrait-demo --layout .\examples\portrait_3x4.json
 ```
 
 Applying this after the first recipe accepts version 2, leaving version 1 untouched.
@@ -126,17 +128,17 @@ or model calls:
 .\.venv\Scripts\python.exe -c "from ai_collage.agent.provider import instruction_bundle; print(instruction_bundle())"
 ```
 
-Create a fresh format 3 project with `create`, using `.collage-data-v3`.
+Create fresh project metadata version 4 with `create`, using `.collage-data-v4`.
 Start a new conversation by choosing its canvas:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 chat --project YOUR-NEW-PROJECT --canvas 1200 1800 --no-open
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 chat --project YOUR-NEW-PROJECT --canvas 1200 1800 --no-open
 ```
 
 To resume an existing conversation locally:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 chat --project YOUR-EXISTING-PROJECT --no-open
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 chat --project YOUR-EXISTING-PROJECT --no-open
 ```
 
 Without **`--live`**, chat is local-only: it does not initialize credentials or
@@ -227,7 +229,7 @@ Full diagnostics and raw responses remain in conversation events.
 Defaults live in:
 
 ```text
-.collage-data-v3\users\local-dev\preferences.json
+.collage-data-v4\users\local-dev\preferences.json
 ```
 
 ```json
@@ -265,7 +267,8 @@ not a migration. Every new proposal includes its full PNG and a stored PNG thumb
 with a required size/dimension/digest descriptor bound to the full preview.
 Thumbnails preserve aspect ratio, do not upscale, have a maximum edge of 320 pixels
 and an encoded ceiling of 512 KiB. Reads never generate or backfill them.
-Supported format-3 deterministic recipes/snapshots remain usable.
+Format-3 deterministic recipes/snapshots remain usable with supported project
+metadata; this does not add a reader for old project metadata.
 
 ### Repeatable prompt sequences
 
@@ -308,7 +311,7 @@ without creating a project, opening credentials, or sending requests:
 After separate live authorization, run **only the next message**:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage.cli.replay --sequence .\examples\sequences\02_landscape_staggered_adjustments.json --data-dir .\.collage-data-v3 --project YOUR-FRESH-PROJECT
+.\.venv\Scripts\python.exe -m ai_collage.cli.replay --sequence .\examples\sequences\02_landscape_staggered_adjustments.json --data-dir .\.collage-data-v4 --project YOUR-FRESH-PROJECT
 ```
 
 | Option | Behavior |
@@ -327,7 +330,7 @@ receipts pause without advancing or answering automatically. After reviewing
 the actual question/receipt, supply a recorded answer:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage.cli.replay --sequence .\examples\sequences\02_landscape_staggered_adjustments.json --data-dir .\.collage-data-v3 --project YOUR-REPLAY-PROJECT --resume --answer "Photo 2" --answer-origin user
+.\.venv\Scripts\python.exe -m ai_collage.cli.replay --sequence .\examples\sequences\02_landscape_staggered_adjustments.json --data-dir .\.collage-data-v4 --project YOUR-REPLAY-PROJECT --resume --answer "Photo 2" --answer-origin user
 ```
 
 Use `--answer-origin copilot` only for Copilot-authored answers. For a naming
@@ -386,10 +389,10 @@ source-photo paths.
 
 ```powershell
 # Either sequence: verify saved evidence only.
-.\.venv\Scripts\python.exe -m ai_collage.cli.assess --data-dir .\.collage-data-v3 --project YOUR-REPLAY-PROJECT
+.\.venv\Scripts\python.exe -m ai_collage.cli.assess --data-dir .\.collage-data-v4 --project YOUR-REPLAY-PROJECT
 
 # Dark portrait sequence: also check the specific historical expectations.
-.\.venv\Scripts\python.exe -m ai_collage.cli.assess --data-dir .\.collage-data-v3 --project YOUR-REPLAY-PROJECT --profile dark-portrait-adjustments
+.\.venv\Scripts\python.exe -m ai_collage.cli.assess --data-dir .\.collage-data-v4 --project YOUR-REPLAY-PROJECT --profile dark-portrait-adjustments
 ```
 
 | Profile | Checks |
@@ -404,7 +407,7 @@ RGB channels at least 240. Identity resize tolerance is 0.000001; centres,
 other authored fields and stacking must remain unchanged.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage.cli.assess --data-dir .\.collage-data-v3 --project YOUR-REPLAY-PROJECT --profile photo-identity-memory
+.\.venv\Scripts\python.exe -m ai_collage.cli.assess --data-dir .\.collage-data-v4 --project YOUR-REPLAY-PROJECT --profile photo-identity-memory
 ```
 
 Reports append to `replay\assessments\0001.json`, `0002.json`, etc.; previous
@@ -467,8 +470,8 @@ reference. Intentional overlap, not cropping, hides parts of the whole photos.
 Import the same four photos into a fresh project:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 create --project emma-demo --images .\photos\01_tower_bridge.jpg .\photos\02_breakfast.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project emma-demo --layout .\examples\emma_2x3.json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 create --project emma-demo --images .\photos\01_tower_bridge.jpg .\photos\02_breakfast.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project emma-demo --layout .\examples\emma_2x3.json
 ```
 
 Back to front, the layer array contains Eye (3), bookshop (4), breakfast (2),
@@ -482,7 +485,7 @@ bookshop and breakfast. The bookshop uses zoom 1.05 and pan 0/0.9, revealing mor
 of the entrance mat, projecting sign, and foreground street.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project emma-demo --layout .\examples\emma_framed_2x3.json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project emma-demo --layout .\examples\emma_framed_2x3.json
 ```
 
 ## Emma's rounded variation
@@ -491,7 +494,7 @@ of the entrance mat, projecting sign, and foreground street.
 15-pixel white borders, adding a 10-pixel photo radius (25-pixel outer radius).
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project emma-demo --layout .\examples\emma_rounded_2x3.json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project emma-demo --layout .\examples\emma_rounded_2x3.json
 ```
 
 ## Emma's evolved tilted demo
@@ -507,7 +510,7 @@ Breakfast is shifted right but retains 40 pixels of right clearance. Every
 rotated frame stays on canvas, while intentional inter-photo overlaps remain.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project emma-demo --layout .\examples\emma_tilted_2x3.json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project emma-demo --layout .\examples\emma_tilted_2x3.json
 ```
 
 ## Emma's London Eye background demo
@@ -516,8 +519,8 @@ rotated frame stays on canvas, while intentional inter-photo overlaps remain.
 Bridge 1, London Eye 2, bookshop 3. Breakfast is not imported.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 create --project emma-london-eye-demo --images .\photos\01_tower_bridge.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project emma-london-eye-demo --layout .\examples\emma_london_eye_3x4.json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 create --project emma-london-eye-demo --images .\photos\01_tower_bridge.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project emma-london-eye-demo --layout .\examples\emma_london_eye_3x4.json
 ```
 
 The 1200x1600 canvas matches the uncropped night photo, placed first in `layers`

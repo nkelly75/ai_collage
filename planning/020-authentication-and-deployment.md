@@ -92,7 +92,7 @@ authorized by recording this strategy.
 |---|---|---|
 | Design and proof planning | Maintain the living design; select exact hosting/proof scope and spending boundaries. | Initial proof planning completed through 020a; subsequent briefs retain separate scope and approval. |
 | [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | All three gates user-accepted as a successful bounded proof with documented limitations; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof). Retention follow-up remains open; no two-worker experiments. |
-| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Adapt the real API/UI for verified request identities, admission, owner-scoped storage, session UX, CSRF protection and hosted bypass rejection. Preserve explicit local/offline development. | Draft brief for review, not implementation approval. Complete when application integration passes offline checks followed by a short user-led local smoke check and is ready to deploy; hosted authentication is not yet accepted. Session lifetime/removal policy is agreed, with platform enforcement verified in 020c. |
+| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Adapt the real API/UI for verified request identities, admission, owner-scoped storage, session UX, CSRF protection and hosted bypass rejection. Preserve explicit local/offline development. | Complete and closed with explicit user acceptance following offline verification and successful user-led model-free local smoke; [results](020b_results.md). Session lifetime/removal enforcement and hosted acceptance remain 020c. |
 | 020c: Deploy the real application | Create `ai-collage-prod` using Bicep and thin PowerShell wrappers; configure the permanent Entra registration, managed identities, storage, gateway and publishing. | Complete when main and the established non-admin guest can sign in, create/reopen projects, view photos and use private delivery, with cross-user isolation and session-policy enforcement verified. Initial acceptance excludes model calls. Requires separate deployment/test approval. |
 | 020d: Hosted collage workflow and pilot acceptance | Exercise bounded real conversations, generation, history, downloads and recovery under the hosted workload. | Complete when main and guest workflows are accepted, followed by Emma's intended experience and explicit parent-020 closeout against agreed criteria. Live/model allowances and the pilot require separate scope and approval. |
 | 020e: Optional operational/performance follow-up | Address problems demonstrated by hosted use; optionally prove a clean redeployment. | Separately scoped, evidence-driven work; not an automatic prerequisite for using the application or closing the initial rollout, and does not reopen 019. Fresh-resource deletion/redeployment requires explicit scope and approval. |
@@ -100,9 +100,9 @@ authorized by recording this strategy.
 A successful isolated proof is not acceptance of the full application and does
 not authorize the next stage. Record unresolved findings; change the hosting or
 authentication approach, narrow scope or stop if the arrangement is unsuitable.
-The user intends to commit the planning work and cut a new branch after the
-020b discussion/brief, before implementation. This tracker does not authorize
-Git changes. Proof-resource housekeeping is tracked separately by the user.
+The user committed the 020b planning work and switched to `nkelly/web-deploy`
+before authorizing implementation. This tracker does not authorize Git changes.
+Proof-resource housekeeping is tracked separately by the user.
 
 ## Proof boundary and testing sequence
 

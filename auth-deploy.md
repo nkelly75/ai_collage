@@ -15,7 +15,10 @@ using a pinned, proof-local official SWA CLI. Main/guest browser checks and the
 repaired 60-second request have succeeded; [gate 3 closeout](planning/020a_results.md#gate-3-closeout-user-accepted-successful-proof)
 records the user's successful closure, limitations and unchanged retention cutoff.
 Two-worker experiments are excluded.
-Real application authentication/ownership remains unimplemented or unverified.
+Real application admission/ownership and session UX are implemented and checked
+offline in [020b](planning/020b_results.md), pending the user-led local smoke
+check and acceptance. Application Azure ingress, permissions and session-policy
+enforcement remain unverified until 020c.
 Authoring approval alone is not approval to provision
 resources, change Entra configuration or execute live tests.
 
@@ -36,20 +39,23 @@ CLI/replay workflows.
 
 The local web/API and Local/Blob persistence are implemented; bounded
 [019](planning/019-storage-abstraction-and-blob-persistence.md) is closed.
-The API still uses a fixed development owner and developer credentials for
-development Blob access. That is not end-user authentication or hosted readiness.
+Local retains its fixed development owner and developer Blob credentials.
+Hosted requires explicit identity/admission configuration, owner-scoped Blob
+storage and designated managed-identity service credentials; see the implemented
+[configuration contract](api/README.md#local-and-hosted-authentication).
+Offline checks do not establish trusted hosted ingress or service permissions.
 
 ## Decisions and verification status
 
 | Area | Direction | Verification status |
 |---|---|---|
 | Backend | Retain Python Azure Functions Flex Consumption in East US. | Synthetic proof deployed Python 3.12/v4, 512 MiB, max1/concurrency1; real application capacity remains unverified. |
-| End-user identity | Personal Microsoft accounts through the existing workforce Entra tenant, with explicit application admission. | Main and invited non-admin guest succeeded in the proof; real application admission/ownership remains unimplemented. |
+| End-user identity | Personal Microsoft accounts through the existing workforce Entra tenant, with explicit application admission. | Main and invited non-admin guest succeeded in the proof; real application admission/ownership is implemented offline, not yet deployed. |
 | Browser authentication | Server-directed Easy Auth with a secure session cookie and one browser origin. | Secretless login, private delivery, logout and observed expiry succeeded in the proof; application session policy is agreed below, with enforcement to be verified in 020c. |
 | Routing and static hosting | Front Door Standard with SWA Standard in East US 2 and direct Functions routing. | Composed proof passed, including a repaired full 60-second response; real application deployment remains separate. |
 | Domain | Use the gateway's generated HTTPS hostname; no custom domain initially. | Gateway-only callback and forwarded-host handling succeeded in the proof. |
-| HTML/JavaScript | Public generic application shell; protect all private data and operations at the API. | Selected direction; sign-in UI and backend enforcement are unimplemented. |
-| Ownership | Stable verified identity mapped to an owner namespace, with backend enforcement on every operation. | Existing storage partitioning is a foundation, not authenticated isolation. |
+| HTML/JavaScript | Public generic application shell; protect all private data and operations at the API. | Implemented and exercised with mocked sessions in 020b; real gateway/SWA delivery remains 020c. |
+| Ownership | Stable verified identity mapped to an owner namespace, with backend enforcement on every operation. | Implemented owner-scoped records/assets and two-owner fake-Blob checks in 020b; hosted isolation still requires main/guest acceptance. |
 | Service access | Backend managed identity and least-privilege Blob/Foundry permissions. | Secretless proof host/deployment storage and Easy Auth succeeded; application Blob/Foundry identity permissions remain separate. |
 | Model deployment | Reuse the existing Foundry endpoint and `gpt-5.4-mini` deployment for the hosted application; no second model deployment or Foundry resource planned. | Existing local model behavior is established; hosted managed-identity access and actual model calls remain separately verified in 020c/020d. |
 | Automation | Bicep for Azure resources; thin PowerShell wrappers around supported Entra/publishing tools. | Proof deployment succeeded with recorded repairs; use it as reference, not a production evidence framework. |
@@ -217,7 +223,7 @@ reads may restore content but must not continue generation or repeat mutations.
 Warn on explicit logout only when drafts, unsubmitted selections or
 running/uncertain operations exist, explaining draft loss and that logout is
 not server cancellation.
-Define implementation in the [020b draft](planning/020b-application-authentication-and-ownership.md)
+Application implementation follows the [020b brief](planning/020b-application-authentication-and-ownership.md)
 and verify the fixed deadline,
 refresh denial and access-removal behavior in 020c. This is an agreed policy,
 not a claim that the deployed application already enforces it.

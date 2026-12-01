@@ -106,10 +106,13 @@ def response_format(stage: str = "generation") -> dict[str, object]:
 
 
 class FoundryModel:
+    def __init__(self, *, managed_identity_client_id: str | None = None):
+        self.managed_identity_client_id = managed_identity_client_id
+
     async def complete(self, context: dict[str, object], requests: RequestLog, purpose: str) -> str:
         # Optional imports stay out of engine-only commands and local chat controls.
         from azure.core.exceptions import ClientAuthenticationError
-        from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
+        from azure.identity.aio import DefaultAzureCredential, ManagedIdentityCredential, get_bearer_token_provider
         from agent_framework.exceptions import AgentFrameworkException
         from openai import APIError, APITimeoutError, AsyncOpenAI
         import httpx
@@ -118,7 +121,13 @@ class FoundryModel:
             requests.begin_stage(context["stage"])
         gate = guarded_transport(requests, purpose, httpx.AsyncHTTPTransport(retries=0), context=context)
         try:
-            async with DefaultAzureCredential(exclude_interactive_browser_credential=True) as credential:
+            credential = (
+                ManagedIdentityCredential(client_id=self.managed_identity_client_id, retry_total=0,
+                                          connection_timeout=10, read_timeout=30)
+                if self.managed_identity_client_id else
+                DefaultAzureCredential(exclude_interactive_browser_credential=True)
+            )
+            async with credential:
                 token = get_bearer_token_provider(credential, AUDIENCE)
                 async with AsyncOpenAI(
                     base_url=ENDPOINT, api_key=token, max_retries=0,

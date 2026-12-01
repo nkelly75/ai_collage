@@ -116,6 +116,7 @@ class Proof:
             self.port = reservation.getsockname()[1]
         environment = {name: value for name, value in os.environ.items() if name not in BLOB_VARIABLES}
         environment.update({
+            "AI_COLLAGE_MODE": "Local",
             "AI_COLLAGE_DATA_DIR": str(self.output / phase),
             "AI_COLLAGE_BLOB_ACCOUNT_URL": DEV_ACCOUNT_URL,
             "AI_COLLAGE_BLOB_CONTAINER": DEV_CONTAINER,

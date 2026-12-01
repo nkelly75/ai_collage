@@ -8,6 +8,8 @@ import { projectIdError } from './projects'
 import type { Project } from './projects'
 import { RealWorkspace } from './RealWorkspace'
 import { Setup } from './Setup'
+import { SessionBoundary } from './Session'
+import { useHostedSession } from './sessionContext'
 
 function Projects() {
   const [items, setItems] = useState<Summary[] | null>(null)
@@ -33,7 +35,7 @@ function Projects() {
           : <div className="surface project-list">{items.map((item) => <article className="project-row" key={item.project_id}>
             <div><Link href={`/projects/${item.project_id}`} className="project-link">{item.project_id}</Link>
               <p>{item.photo_count} photos / {item.canvas.width} x {item.canvas.height} px</p></div>
-            <Badge bg="light" text="dark">Saved locally</Badge>
+            <Badge bg="light" text="dark">Saved</Badge>
           </article>)}</div>}
   </>
 }
@@ -67,6 +69,11 @@ function SavedProject({ id }: { id: string }) {
 }
 
 export default function App() {
+  return <SessionBoundary><PrivateApp /></SessionBoundary>
+}
+
+function PrivateApp() {
+  const hosted = useHostedSession()
   const path = usePath()
   const [uncertainId, setUncertainId] = useState('')
   const id = path.startsWith('/projects/') ? path.slice('/projects/'.length) : ''
@@ -84,7 +91,7 @@ export default function App() {
       </nav>
     </header>
     <div className="storage-notice">
-      Local project storage. Conversations use the backend; original photos are rendered without AI image regeneration.
+      {hosted ? 'Private project storage.' : 'Local development.'} Conversations use the backend; original photos are rendered without AI image regeneration.
     </div>
     <main id="main">
       {uncertainId && <Alert variant="warning" role="alert" dismissible onClose={() => setUncertainId('')}>

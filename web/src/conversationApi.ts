@@ -1,4 +1,4 @@
-import { ApiError, apiUrl, request } from './api'
+import { ApiError, assetUrl, request } from './api'
 import { projectIdError } from './projects'
 
 export interface OperationView {
@@ -204,10 +204,10 @@ export async function generateRequest(id: string, requestId: string, expectedRev
 
 export function previewUrl(id: string, proposalIdValue: string): string {
   if (!proposalId(proposalIdValue)) throw new ApiError('Invalid proposal ID.')
-  return apiUrl(`${projectPath(id)}/proposals/${proposalIdValue}/preview`)
+  return assetUrl(`${projectPath(id)}/proposals/${proposalIdValue}/preview`)
 }
 
 export function thumbnailUrl(id: string, proposalIdValue: string): string {
   if (!proposalId(proposalIdValue)) throw new ApiError('Invalid proposal ID.')
-  return apiUrl(`${projectPath(id)}/proposals/${proposalIdValue}/thumbnail`)
+  return assetUrl(`${projectPath(id)}/proposals/${proposalIdValue}/thumbnail`)
 }

@@ -33,8 +33,8 @@ class MetricsTransport(HttpTransport):
 
 
 class MeasuredBlobProjectStorage(BlobProjectStorage):
-    def __init__(self, container, namespace: str, metrics: RequestMetrics):
-        super().__init__(container, namespace)
+    def __init__(self, container, namespace: str, metrics: RequestMetrics, owner_id: str = "local-dev"):
+        super().__init__(container, namespace, owner_id)
         self.metrics = metrics
 
     def _properties(self, key: str, *, published: bool = False):

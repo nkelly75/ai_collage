@@ -12,6 +12,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$hostedNames = @(
+    'AI_COLLAGE_TENANT_ID', 'AI_COLLAGE_APPROVED_IDS', 'AI_COLLAGE_MANAGED_IDENTITY_CLIENT_ID',
+    'WEBSITE_SITE_NAME', 'IDENTITY_ENDPOINT'
+)
+if (($env:AI_COLLAGE_MODE -and $env:AI_COLLAGE_MODE -cne 'Local') -or
+    $env:WEBSITE_HOSTNAME -like '*.azurewebsites.net' -or
+    @($hostedNames | Where-Object { [Environment]::GetEnvironmentVariable($_, 'Process') }).Count) {
+    throw 'The local launcher cannot run with Hosted or Azure worker identity settings.'
+}
 $blobNames = @(
     'AI_COLLAGE_BLOB_ACCOUNT_URL', 'AI_COLLAGE_BLOB_CONTAINER',
     'AI_COLLAGE_BLOB_SUBSCRIPTION_ID', 'AI_COLLAGE_BLOB_NAMESPACE',
@@ -104,6 +113,7 @@ $settings = @{
     APPLICATIONINSIGHTS_CONNECTION_STRING = $null
     APPINSIGHTS_INSTRUMENTATIONKEY = $null
     PYTHONPATH = "$(Split-Path -Parent $PSScriptRoot);$env:PYTHONPATH"
+    AI_COLLAGE_MODE = 'Local'
     AI_COLLAGE_API_AUTHORITY = "127.0.0.1:$Port"
     AI_COLLAGE_UI_ORIGIN = $UiOrigin
     FUNCTIONS_REQUEST_BODY_SIZE_LIMIT = '167772160'

@@ -49,7 +49,7 @@ class ProjectSetup(BaseModel):
         return validate_project_id(value)
 
 
-def configured_store() -> ProjectStore:
+def configured_store(owner_id: str = "local-dev") -> ProjectStore:
     value = os.environ.get("AI_COLLAGE_DATA_DIR")
     if value is None:
         path = Path(__file__).resolve().parents[2] / ".collage-data-web"
@@ -57,7 +57,7 @@ def configured_store() -> ProjectStore:
         path = Path(value)
         if not value.strip() or not path.is_absolute():
             raise FlowError("configuration_error", "AI_COLLAGE_DATA_DIR must be an absolute path.", 500)
-    return ProjectStore(path)
+    return ProjectStore(path, owner_id)
 
 
 @contextmanager
@@ -190,7 +190,7 @@ class ProjectFlow:
                                 raise FlowError("photo_too_large", f"Photo {number} exceeds 25 MiB.", 413)
                             target.write(chunk)
                     sources.append(source)
-                staging = ProjectStore(root / "store")
+                staging = ProjectStore(root / "store", self.store.owner_id)
                 try:
                     project = staging.create(setup.project_id, sources)
                 except PhotoSizeError as exc:

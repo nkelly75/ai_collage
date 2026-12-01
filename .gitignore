@@ -3,6 +3,7 @@
 .collage-data-v2/
 .collage-data-v3/
 .collage-data-web/
+/.collage-data-web-020b-*/
 .collage-data-step2/
 __pycache__/
 .pytest_cache/

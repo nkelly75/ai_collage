@@ -14,6 +14,38 @@ from ai_collage.engine.projects import ProjectStore, read_json
 from ..helpers import framed_layout_data, layout_data, photo_file, write_layout
 
 
+def test_owner_scopes_and_project_version_are_independent_of_layout(tmp_path, sources):
+    first = ProjectStore(tmp_path / "data", "u-" + "a" * 64)
+    second = ProjectStore(tmp_path / "data", "u-" + "b" * 64)
+    project = first.create("same-id", sources)
+    other = second.create("same-id", list(reversed(sources)))
+    assert project.schema_version == other.schema_version == 4
+    resolved, _ = first.apply_layout("same-id", write_layout(tmp_path))
+    assert resolved.schema_version == resolved.recipe.schema_version == 3
+    assert project.photos[0].width != other.photos[0].width
+    assert first.load("same-id").owner_id != second.load("same-id").owner_id
+    with pytest.raises(CollageError, match="owner"):
+        first.photo_paths(other)
+    path = first.project_dir("same-id") / "project.json"
+    raw = json.loads(path.read_text())
+    raw["owner_id"] = second.owner_id
+    path.write_text(json.dumps(raw))
+    with pytest.raises(CollageError, match="metadata"):
+        first.load("same-id")
+    raw["owner_id"], raw["schema_version"] = first.owner_id, 3
+    path.write_text(json.dumps(raw))
+    before = path.read_bytes()
+    with pytest.raises(ValidationError, match="Unsupported schema_version"):
+        first.load("same-id")
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("owner", ["../escape", "u-" + "a" * 63, "USER", "", "nul"])
+def test_invalid_owner_cannot_construct_store(tmp_path, owner):
+    with pytest.raises(CollageError, match="owner"):
+        ProjectStore(tmp_path, owner)
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows device-path resolution")
 @pytest.mark.parametrize("prefix_root", [True, False])
 @pytest.mark.parametrize("escape", [True, False])

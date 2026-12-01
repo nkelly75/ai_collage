@@ -33,7 +33,7 @@ def request():
 
 def selected_flow(monkeypatch, *, failure=None):
     @contextmanager
-    def selected():
+    def selected(access):
         flow = Mock()
         flow.list.return_value = [{"private-data": "not recorded"}]
         if failure is not None:

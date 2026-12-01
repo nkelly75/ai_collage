@@ -133,7 +133,7 @@ def test_blob_conversation_routes_use_selected_backend(
     flow = Mock()
     flow.detail.return_value = {"project_id": "trip"}
     @contextmanager
-    def selected():
+    def selected(access):
         yield flow
     monkeypatch.setattr(function_app, "conversation_flow", selected)
     req = func.HttpRequest("GET", "http://127.0.0.1:7071/api/projects/trip/conversation",
@@ -154,7 +154,7 @@ def test_blob_explicit_live_keeps_storage_identity_separate(blob_environment, mo
 ])
 def test_blob_operational_errors_have_safe_explicit_http_outcomes(monkeypatch, failure, status, code):
     @contextmanager
-    def failed_flow():
+    def failed_flow(access):
         raise failure
         yield
     monkeypatch.setattr(function_app, "project_flow", failed_flow)

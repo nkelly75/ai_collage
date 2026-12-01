@@ -1,4 +1,4 @@
-# Local Python API
+# Python Functions API
 
 Loopback-only Azure Functions routes create, list and reopen local photo/canvas
 projects and expose real conversation/previews. Thin HTTP adapters call the
@@ -9,8 +9,10 @@ development Blob mode supports that same workflow, including conversations,
 history, source selection and stored PNGs, while the API/UI still run locally.
 Model access requires explicit `-Live`. In Local mode, creation, source
 selection and reads never initialize credentials or make model calls.
-The routes are anonymous development endpoints, not a deployable authentication
-or ownership boundary.
+Explicit Hosted mode adds application admission and per-user ownership; real
+Easy Auth/ingress/service-permission verification belongs to 020c. Functions
+route attributes remain anonymous because Easy Auth is the platform boundary,
+not because Hosted requests can bypass application admission.
 
 ## Setup and start in PowerShell
 
@@ -37,7 +39,7 @@ In a separate PowerShell terminal from Vite:
 .\api\start.ps1 -Live
 ```
 
-The launcher selects `api\.venv`, adds the checkout to the process-local
+The launcher explicitly selects `AI_COLLAGE_MODE=Local` and `api\.venv`, adds the checkout to the process-local
 `PYTHONPATH`, binds **127.0.0.1:7071**, and allows exactly
 **http://127.0.0.1:5173** through CORS. It disables Core Tools telemetry,
 keeps host secrets local and clears inherited storage/telemetry connections.
@@ -76,10 +78,21 @@ New web projects default to **`.collage-data-web` under the checkout**, regardle
 of the terminal directory. An optional **absolute** `AI_COLLAGE_DATA_DIR` selects
 an isolated root; blank/relative overrides fail. Set it before starting the API.
 There is no discovery/migration of other CLI roots or archives.
-The fixed owner is `local-dev`, not an authenticated user.
+Local's owner is `local-dev`; Hosted uses the admitted request identity.
+New project metadata is **version 4**, independently of **layout format 3**.
+Older project metadata/Blob heads remain unsupported, untouched archives.
+For a model-free local smoke check, select a fresh absolute root before launch:
+
+```powershell
+$env:AI_COLLAGE_DATA_DIR = Join-Path (Get-Location).Path '.collage-data-web-020b'
+.\api\start.ps1 -StorageBackend Local
+```
+
+Use the same root after restart; choose another fresh name if already used.
 
 | Route | Result |
 |---|---|
+| `GET /api/session` | Minimal admitted `{mode,identity}`; Local is explicitly development-only, Hosted returns an opaque stable owner key, never claims/credentials. |
 | `GET /api/projects` | `{"projects":[{"project_id":"trip","canvas":{"width":1600,"height":900},"photo_count":2}]}`, sorted by ID. A missing fresh root returns an empty list without creating files. |
 | `POST /api/projects` | Multipart create; HTTP 201 with project detail and a `Location` header. Existing IDs are never overwritten. |
 | `GET /api/projects/<id>` | `{"project_id":"trip","canvas":{"width":1600,"height":900},"photos":[{"photo_id":1,"width":200,"height":100}, ...]}`. Dimensions are EXIF-oriented. |
@@ -120,6 +133,61 @@ Handled failures clean up owned staging/assets; a killed worker can leave
 private staging/unreferenced assets, not a half-published project. There is no
 garbage collector or protection against arbitrary CLI writes to this root.
 GETs validate existing records without repair or initialization.
+
+## Local and Hosted authentication
+
+Direct workers require exact `AI_COLLAGE_MODE=Local` or `Hosted`; missing/invalid
+mode fails as `configuration_error`/500. `start.ps1` is local-only and rejects
+inherited Hosted or Azure worker identity settings. Local uses exact loopback
+Host/Origin checks and the fixed development owner, not a sign-in/user picker.
+It does not accept a spoofed principal to select another owner.
+
+Hosted validates these non-secret operator settings before any storage work:
+
+| Setting | Contract |
+|---|---|
+| `AI_COLLAGE_MODE` | `Hosted`. |
+| `AI_COLLAGE_API_AUTHORITY` | Exact Functions hostname ending `.azurewebsites.net`; 020c must configure/read back origin Host routing. |
+| `AI_COLLAGE_UI_ORIGIN` | Exact HTTPS gateway origin, no path, trailing slash or explicit port. |
+| `AI_COLLAGE_TENANT_ID` | Canonical nonzero tenant UUID. |
+| `AI_COLLAGE_APPROVED_IDS` | Comma-separated nonzero object UUIDs in that tenant, without spaces/empty entries. Include the guest's object in this tenant, not its home tenant. |
+| `AI_COLLAGE_MANAGED_IDENTITY_CLIENT_ID` | Designated user-assigned workload identity client UUID. |
+| `AI_COLLAGE_STORAGE_BACKEND` | Exactly `Blob`; no Local authoritative fallback. |
+| `AI_COLLAGE_BLOB_ACCOUNT_URL` | Exact `https://<account>.blob.core.windows.net`, not the recorded development account; no key/SAS. |
+| `AI_COLLAGE_BLOB_CONTAINER`, `AI_COLLAGE_BLOB_NAMESPACE` | Explicit valid private container and environment namespace. |
+| `AI_COLLAGE_LIVE` | Absent/`0` disables model work; `1` enables it only under separately agreed live authorization. |
+
+Hosted rejects development subscription/proof-ledger and local trial-budget
+settings. `AI_COLLAGE_DATA_DIR`, if set, still requires an absolute path, but
+is scratch/guard storage, not authoritative Hosted project data.
+Blob and Foundry use only the designated managed identity, with no CLI,
+credential-chain or secret fallback. Storage/token connection/read waits are
+finite and retries disabled; stage/dispatch budgets are unchanged. The model
+endpoint/deployment remain the existing Foundry `gpt-5.4-mini`.
+
+All private routes check the protected Easy Auth principal and allowlist before
+constructing owner storage. Invalid/missing identity is 401
+`authentication_required`; valid but unlisted/foreign-tenant identity is 403
+`access_restricted`, including administrators. Other-owner resource IDs receive
+the normal not-found result, without searching another owner's namespace.
+Changing email/names/roles does not change ownership; replacing the Entra object
+does. No sharing, transfer or administrator override is implemented.
+
+Header decoding is **not authentication**: 020c must configure trusted Easy Auth
+principal provenance, Front Door-only ingress, Entra assignment and service
+permissions, and verify them with the main/non-admin guest accounts. Do not
+deploy these Functions with an unprotected principal-header injection path.
+Every Hosted mutation requires exact configured Origin, including multipart;
+missing/`null`/foreign Origin is rejected before application work. There is no
+permissive credentialed CORS. All private responses/errors are no-store.
+The browser's `X-Collage-Identity` header and native image `session_identity`
+query only reject an account mismatch; neither selects or authenticates an owner.
+
+The UI clears private state on authentication/admission failure, without
+deleting saved work or cancelling server work. Reopened interrupted work
+requires manual Check status and never replays mutations. The fixed eight-hour
+session, disabled renewal/refresh grace and current-browser logout are platform
+policy to deploy/verify in 020c, not a custom application session timer.
 
 ## Conversation and recovery
 
@@ -279,6 +347,9 @@ environment setup. The launcher prints the account/container/namespace and never
 signs in, creates resources or changes CLI defaults:
 
 ```powershell
+# Version-4 projects need a fresh namespace; keep old web-dev data untouched:
+.\api\start.ps1 -StorageBackend Blob -BlobNamespace web-v4
+# Unchanged launcher default, only if it contains supported metadata/heads:
 .\api\start.ps1 -StorageBackend Blob
 # For explicitly authorized model calls:
 .\api\start.ps1 -StorageBackend Blob -Live
@@ -287,7 +358,9 @@ $trialNamespace = 'web-trial-' + [guid]::NewGuid().ToString('N')
 .\api\start.ps1 -StorageBackend Blob -BlobNamespace $trialNamespace
 ```
 
-Keep `web-dev` for ordinary use; it does not import prior trial/local projects.
+Keep the chosen supported namespace for ordinary use; it does not import prior
+trial/local projects. If `web-dev` contains old heads, leave it archived and keep
+passing the new namespace across restarts; it is not upgraded automatically.
 Use `-BlobNamespace` to reopen a different workspace or isolate a trial, retaining
 the same value across restarts. The launcher deliberately ignores an inherited
 `AI_COLLAGE_BLOB_NAMESPACE`, so an old trial environment does not silently replace
@@ -318,7 +391,7 @@ Blob connection/read timeouts are 10s/30s. SDK retries are disabled. This does
 not guarantee cancellation of a timed-out in-flight upload.
 Application Blob configuration never supplies Functions host storage.
 
-One strict **version-3 storage head** references immutable project/photos,
+One strict **version-4 storage head** references immutable project/photos,
 conversation state/events, attempts, operations/selections and proposals/PNGs/thumbnails.
 Initial create is conditional; mutations hold a finite renewable 60s lease on
 the head and publish with lease ID plus expected ETag. Claims/reservations
@@ -349,7 +422,8 @@ Canvas axes remain at most 4096.
 Older Blob heads and Proposal records are rejected; use fresh projects and an
 explicit fresh `-BlobNamespace` while preserving earlier evidence. Proposal record
 version 9 requires a thumbnail descriptor; other conversation records remain 8,
-and project/layout format 3 is unchanged. No backfill or legacy fallback is provided.
+project metadata is version 4 and layout format remains 3.
+No backfill or legacy fallback is provided.
 
 Known service/authentication/permission/container failures return
 `storage_unavailable`/503, not an empty list or a project 404. Invalid published

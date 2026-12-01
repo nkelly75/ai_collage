@@ -19,6 +19,7 @@ from .models import (
     PhotoSizeError,
     Project,
     ResolvedLayout,
+    validate_owner_id,
     validate_project_id,
 )
 
@@ -96,10 +97,11 @@ def photo_extension(photo: Photo) -> str:
 
 
 class ProjectStore:
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, owner_id: str = OWNER_ID):
+        self.owner_id = validate_owner_id(owner_id)
         self.data_dir = data_dir.resolve()
         self.owner_dir = _contained(
-            self.data_dir, self.data_dir / "users" / OWNER_ID
+            self.data_dir, self.data_dir / "users" / self.owner_id
         )
         self.uploads_dir = _contained(self.owner_dir, self.owner_dir / "uploads")
         self.projects_dir = _contained(self.owner_dir, self.owner_dir / "projects")
@@ -113,12 +115,14 @@ class ProjectStore:
         directory = self.project_dir(project_id)
         path = _contained(directory, directory / "project.json")
         project = Project.model_validate(read_json(path))
-        if project.project_id != project_id:
+        if project.project_id != project_id or project.owner_id != self.owner_id:
             raise CollageError("Project metadata does not match the requested project ID.")
         self.photo_paths(project)
         return project
 
     def photo_paths(self, project: Project) -> dict[int, Path]:
+        if project.owner_id != self.owner_id:
+            raise CollageError("Project owner does not match the store.")
         paths = {}
         for photo in project.photos:
             relative = Path(photo.imported_path)
@@ -166,8 +170,8 @@ class ProjectStore:
                     photos.append(photo)
                     staged_assets.append(staged_asset)
                 project = Project(
-                    schema_version=3,
-                    owner_id=OWNER_ID,
+                    schema_version=4,
+                    owner_id=self.owner_id,
                     project_id=project_id,
                     photos=photos,
                     current_version=None,

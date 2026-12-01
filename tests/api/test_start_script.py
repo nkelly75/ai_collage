@@ -16,7 +16,7 @@ ENV_NAMES = (
     "AzureWebJobsStorage", "AzureWebJobsDashboard",
     "APPLICATIONINSIGHTS_CONNECTION_STRING", "APPINSIGHTS_INSTRUMENTATIONKEY",
     "PYTHONPATH", "AI_COLLAGE_API_AUTHORITY", "AI_COLLAGE_UI_ORIGIN",
-    "FUNCTIONS_REQUEST_BODY_SIZE_LIMIT",
+    "FUNCTIONS_REQUEST_BODY_SIZE_LIMIT", "AI_COLLAGE_MODE",
     "AI_COLLAGE_LIVE", "AI_COLLAGE_CALL_BUDGET_PATH",
     "AI_COLLAGE_MAX_CALLS", "AI_COLLAGE_TRIAL_PROJECT",
     "AI_COLLAGE_STORAGE_BACKEND", "AI_COLLAGE_BLOB_ACCOUNT_URL", "AI_COLLAGE_BLOB_CONTAINER",
@@ -68,6 +68,7 @@ def run_launcher(shell, launcher, *, unset=(), arguments=None, **overrides):
     env = os.environ.copy()
     env.update({name: "original-test-value" for name in ENV_NAMES})
     env.update(
+        AI_COLLAGE_MODE="Local",
         PATH=f"{tools};{os.environ['PATH']}",
         TEST_START_SCRIPT=str(api / "start.ps1"),
         TEST_CAPTURE=str(capture),
@@ -133,6 +134,7 @@ def test_launcher_configures_only_child_host_and_restores_caller(shell, launcher
     assert child_path[0] == str(api / ".venv" / "Scripts")
     assert str(tools) in child_path[1:]
     assert child["env"]["FUNCTIONS_WORKER_RUNTIME"] == "python"
+    assert child["env"]["AI_COLLAGE_MODE"] == "Local"
     assert child["env"]["PYTHON_SCRIPT_FILE_NAME"] == "function_app.py"
     assert child["env"]["FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT"] == "1"
     assert child["env"]["AzureWebJobsSecretStorageType"] == "files"
@@ -165,6 +167,16 @@ def test_launcher_live_trial_forwarding_and_restoration(shell, launcher):
     assert child["env"]["AI_COLLAGE_CALL_BUDGET_PATH"] == ledger
     assert child["env"]["AI_COLLAGE_MAX_CALLS"] == "12"
     assert child["env"]["AI_COLLAGE_TRIAL_PROJECT"] == "trial"
+
+
+@pytest.mark.parametrize("name,value", [
+    ("AI_COLLAGE_MODE", "Hosted"), ("AI_COLLAGE_TENANT_ID", "configured-tenant"),
+    ("WEBSITE_SITE_NAME", "deployed-worker"), ("IDENTITY_ENDPOINT", "http://platform-identity"),
+])
+def test_local_launcher_rejects_hosted_configuration_before_host(shell, launcher, name, value):
+    code, error = run_launcher(shell, launcher, **{name: value})
+    assert code == 1 and "Hosted or Azure worker" in error
+    assert not launcher[2].exists()
 
 
 def test_launcher_forwards_opt_in_metrics_and_restores_caller(shell, launcher):

@@ -1,7 +1,7 @@
 """Strict authored recipes, computed geometry, and local project contracts."""
 
 import re
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -10,6 +10,8 @@ MAX_JSON_BYTES = 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
 MAX_CANVAS_AXIS = 4096
 OWNER_ID = "local-dev"
+OWNER_PATTERN = r"^(?:local-dev|u-[0-9a-f]{64})$"
+OwnerId = Annotated[str, Field(strict=True, pattern=OWNER_PATTERN)]
 
 PositiveInt = Annotated[int, Field(strict=True, gt=0)]
 SchemaVersion = Annotated[int, Field(strict=True, ge=3, le=3)]
@@ -44,16 +46,23 @@ def validate_project_id(value: str) -> str:
     return value
 
 
+def validate_owner_id(value: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(OWNER_PATTERN, value):
+        raise CollageError("Invalid owner identity.")
+    return value
+
+
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True, allow_inf_nan=False)
+    SCHEMA_VERSION: ClassVar[int] = 3
 
     @field_validator("schema_version", mode="before", check_fields=False)
     @classmethod
     def supported_version(cls, value: object) -> object:
-        if type(value) is int and value != 3:
+        if type(value) is int and value != cls.SCHEMA_VERSION:
             raise ValueError(
-                f"Unsupported schema_version {value}; expected 3. "
-                "Old projects are read-only archives; create a fresh v3 project."
+                f"Unsupported schema_version {value}; expected {cls.SCHEMA_VERSION}. "
+                "Old data is an untouched archive; create a fresh project."
             )
         return value
 
@@ -202,8 +211,9 @@ class Photo(Model):
 
 
 class Project(Model):
-    schema_version: SchemaVersion
-    owner_id: Literal["local-dev"]
+    SCHEMA_VERSION: ClassVar[int] = 4
+    schema_version: Annotated[int, Field(strict=True, ge=4, le=4)]
+    owner_id: OwnerId
     project_id: ProjectId
     photos: Annotated[list[Photo], Field(min_length=2, max_length=6)]
     current_version: PositiveInt | None

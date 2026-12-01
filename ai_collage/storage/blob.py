@@ -23,7 +23,7 @@ from ..agent.models import MAX_THUMBNAIL_BYTES, ConversationState, Digest, Propo
 from ..engine.imaging import load_photo
 from ..engine.models import (
     MAX_FILE_BYTES, MAX_JSON_BYTES, OWNER_ID, CollageError, PhotoSizeError, Project,
-    validate_project_id,
+    OwnerId, validate_owner_id, validate_project_id,
 )
 from ..engine.projects import parse_json, photo_extension
 from .contracts import (
@@ -48,8 +48,8 @@ class ObjectReference(BaseModel):
 
 class Completion(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    schema_version: Literal[3]
-    owner_id: Literal["local-dev"]
+    schema_version: Literal[4]
+    owner_id: OwnerId
     project_id: str
     attempt_id: CandidateId
     project: ObjectReference
@@ -57,6 +57,13 @@ class Completion(BaseModel):
     records: dict[RecordKind, dict[str, ObjectReference]]
     previews: dict[str, ObjectReference] = Field(default_factory=dict)
     thumbnails: dict[str, ObjectReference]
+
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def supported_version(cls, value: object) -> object:
+        if type(value) is not int or value != 4:
+            raise ValueError("Unsupported Blob head version; expected 4. Old data remains an untouched archive.")
+        return value
 
     @field_validator("project_id")
     @classmethod
@@ -89,11 +96,12 @@ class Completion(BaseModel):
 
 
 class BlobProjectStorage:
-    def __init__(self, container: ContainerClient, namespace: str):
+    def __init__(self, container: ContainerClient, namespace: str, owner_id: str = OWNER_ID):
         if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?", namespace):
             raise ValueError("Invalid Blob namespace.")
         self.container = container
-        self.prefix = f"{namespace}/users/{OWNER_ID}/"
+        self.owner_id = validate_owner_id(owner_id)
+        self.prefix = f"{namespace}/users/{self.owner_id}/"
         self._read_sessions: ContextVar[dict[str, "BlobConversationStorage"] | None] = ContextVar(
             "blob_read_sessions", default=None,
         )
@@ -162,7 +170,7 @@ class BlobProjectStorage:
     def _head(self, project_id: str) -> tuple[Completion, str]:
         raw, etag = self._read_etag(self.completion_key(project_id), MAX_JSON_BYTES, published=True)
         head = Completion.model_validate(parse_json(raw))
-        if head.project_id != project_id:
+        if head.project_id != project_id or head.owner_id != self.owner_id:
             raise CollageError("Completion identity mismatch.")
         return head, etag
 
@@ -288,7 +296,10 @@ class BlobProjectStorage:
                 logging.exception("Could not clean an owned Blob candidate: %s", key)
 
     def publish(self, project: Project, state: ConversationState, photos: Mapping[int, BinaryIO]) -> None:
-        if state.project_id != project.project_id or set(photos) != {p.photo_id for p in project.photos}:
+        if (
+            project.owner_id != self.owner_id or state.project_id != project.project_id
+            or set(photos) != {p.photo_id for p in project.photos}
+        ):
             raise CollageError("Prepared project/state/photo identity mismatch.")
         attempt_id = uuid4().hex
         prefix = f"{self.prefix}candidates/{project.project_id}/{attempt_id}/"
@@ -319,7 +330,7 @@ class BlobProjectStorage:
             project_ref = upload(("project.json",), project_raw, "application/json")
             state_ref = upload(record_parts("state", "state"), state_raw, "application/json")
             head = Completion(
-                schema_version=3, owner_id=OWNER_ID, project_id=project.project_id,
+                schema_version=4, owner_id=self.owner_id, project_id=project.project_id,
                 attempt_id=attempt_id, project=project_ref, photos=references,
                 thumbnails={},
                 records={"state": {"state": state_ref}, "event": {}, "proposal": {},
@@ -385,6 +396,8 @@ class BlobConversationStorage:
         if self._project is not None:
             return self._project
         project = Project.model_validate(parse_json(self._referenced(self.head.project, "project.json")))
+        if project.owner_id != self.storage.owner_id:
+            raise CollageError("Project owner does not match the storage scope.")
         if project.project_id != self.project_id or project.current_version is not None:
             raise CollageError("Project identity or unsupported accepted version.")
         if set(self.head.photos) != {photo.asset_id for photo in project.photos}:
@@ -535,6 +548,8 @@ class BlobConversationStorage:
         return raw
 
     def photo(self, project: Project, photo_id: int) -> tuple[bytes, str]:
+        if project.owner_id != self.storage.owner_id or project.project_id != self.project_id:
+            raise CollageError("Project identity does not match the storage scope.")
         photos = {photo.photo_id: photo for photo in project.photos}
         if photo_id not in photos:
             raise PhotoNotFound("Photo not found.")

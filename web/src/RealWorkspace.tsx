@@ -4,6 +4,8 @@ import { downloadCollage, previewUrl, thumbnailUrl } from './conversationApi'
 import { PhotoStrip } from './PhotoStrip'
 import type { Project } from './projects'
 import { useConversation } from './useConversation'
+import { useHostedSession, useUnfinishedWork } from './sessionContext'
+import { checkImageSession } from './api'
 
 function PreviewLoading({ message, overlay = false }: { message: string; overlay?: boolean }) {
   return <p className={overlay ? 'preview-update' : 'preview-loading empty-note'} aria-live="polite">
@@ -23,7 +25,7 @@ function Preview({ projectId, proposalId, current = false, updating = false }: {
         message={updating ? 'Updating current collage...' : `Loading preview ${proposalId}...`} />}
       <img className="active-preview" crossOrigin="anonymous" src={previewUrl(projectId, proposalId)}
         alt={`Proposal ${proposalId}`} aria-busy={!loaded || updating} onLoad={() => setLoaded(true)}
-        onError={() => { setLoaded(false); setFailed(true) }} />
+        onError={() => { setLoaded(false); setFailed(true); checkImageSession() }} />
     </>
 }
 
@@ -61,12 +63,13 @@ function Thumbnail({ projectId, proposalId, onOpen }: { projectId: string; propo
   return <Button variant="link" className="history-thumbnail" aria-label={`View collage ${proposalId}`} onClick={onOpen}>
     {failed ? <span>Thumbnail unavailable; open saved preview.</span>
       : <img loading="lazy" crossOrigin="anonymous" src={thumbnailUrl(projectId, proposalId)}
-        alt={`Collage ${proposalId} thumbnail`} onError={() => setFailed(true)} />}
+        alt={`Collage ${proposalId} thumbnail`} onError={() => { setFailed(true); checkImageSession() }} />}
     <span>Collage {proposalId}</span>
   </Button>
 }
 
 export function RealWorkspace({ project }: { project: Project }) {
+  const hosted = useHostedSession()
   const [draft, setDraft] = useState('')
   const [viewed, setViewed] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<{ revision: string; text: string } | null>(null)
@@ -85,6 +88,8 @@ export function RealWorkspace({ project }: { project: Project }) {
   const confirmed = operation?.status === 'completed' || failed
   const unknown = blocked && snapshot !== null && !confirmed || operation?.status === 'uncertain'
   const working = understanding || creating
+  useUnfinishedWork(Boolean(draft || working || unknown || busy === 'selecting'
+    || conversation.selectionActionId && conversation.selectionOutcome?.status !== 'completed'))
   const pending = !conversation.submission && !operation && !working ? snapshot?.pending : null
   const recovery = blocked || conversation.paused || Boolean(operation) || snapshot?.live_enabled === false
   const displayed = snapshot?.proposals.find((item) => item.proposal_id === viewed)
@@ -114,7 +119,7 @@ export function RealWorkspace({ project }: { project: Project }) {
   return <div className="workspace">
     <div className="page-heading workspace-heading"><h1>{project.id}</h1>
       <span>{project.photos.length} photos / {project.canvas.width} x {project.canvas.height} px
-        <Badge bg="light" text="dark">Saved locally</Badge></span></div>
+        <Badge bg="light" text="dark">Saved</Badge></span></div>
     <div className="workspace-grid">
       <section className="surface conversation-panel" aria-labelledby="conversation-title">
         <div className="panel-heading"><h2 id="conversation-title">Conversation</h2>
@@ -162,8 +167,9 @@ export function RealWorkspace({ project }: { project: Project }) {
           {conversation.failure && !conversation.error && <Alert variant="warning" role="alert">{conversation.failure}</Alert>}
           {conversation.notice && <p aria-live="polite">{conversation.notice}</p>}
           {snapshot && !snapshot.live_enabled && <Alert variant="info">
-            Live conversation is disabled. Start the local backend with <code>.\api\start.ps1 -Live</code>,
-            {' '}then check status. Photos and saved conversations remain available.
+            Live conversation is disabled. {hosted ? 'The operator must enable model access.'
+              : <>Start the local backend with <code>.\api\start.ps1 -Live</code>, then check status.</>}
+            {' '}Photos and saved conversations remain available.
           </Alert>}
           {pending && <div className="pending-interaction">
             <p>{pending.kind === 'question' ? 'Question awaiting your reply.' : 'Photo-name confirmation awaiting your reply.'}</p>

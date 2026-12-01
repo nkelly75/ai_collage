@@ -9,6 +9,7 @@ import re
 from ai_collage.application.projects import FlowError, ProjectFlow, configured_store
 from ai_collage.application.conversation import ConversationFlow, ConversationSettings
 from request_metrics import current
+from access import Access, Settings, configuration_error
 
 
 DEV_ACCOUNT_URL = "https://stclgdevbik2twby4e2zu.blob.core.windows.net"
@@ -69,12 +70,21 @@ def blob_settings() -> BlobSettings:
 
 
 @contextmanager
-def project_flow():
+def project_flow(access: Access | None = None):
+    if access is None:
+        settings = Settings.configured()
+        if settings.mode != "Local":
+            raise configuration_error()
+        access = Access(settings, "local-dev")
+    hosted = access.settings.mode == "Hosted"
+    store = configured_store(access.owner_id)
     if backend() == "local":
-        yield ProjectFlow(configured_store())
+        if hosted:
+            raise configuration_error()
+        yield ProjectFlow(store)
         return
-    settings = blob_settings()
-    from azure.identity import AzureCliCredential
+    settings = BlobSettings(access.settings.namespace, None) if hosted else blob_settings()
+    from azure.identity import AzureCliCredential, ManagedIdentityCredential
     from azure.storage.blob import ContainerClient
     from ai_collage.storage.blob import BlobProjectStorage
 
@@ -95,22 +105,35 @@ def project_flow():
             ),
             metrics,
         )
-    with AzureCliCredential(subscription=DEV_SUBSCRIPTION, process_timeout=10) as credential:
+    credential = (
+        ManagedIdentityCredential(client_id=access.settings.client_id, retry_total=0,
+                                  connection_timeout=10, read_timeout=30)
+        if hosted else AzureCliCredential(subscription=DEV_SUBSCRIPTION, process_timeout=10)
+    )
+    with credential:
         with ContainerClient(
-            DEV_ACCOUNT_URL, DEV_CONTAINER, credential=credential, retry_total=0,
+            access.settings.account_url if hosted else DEV_ACCOUNT_URL,
+            access.settings.container if hosted else DEV_CONTAINER,
+            credential=credential, retry_total=0,
             connection_timeout=10, read_timeout=30, **options,
         ) as container:
             if metrics is None:
-                storage = BlobProjectStorage(container, settings.namespace)
+                storage = BlobProjectStorage(container, settings.namespace, access.owner_id)
             else:
                 from blob_metrics import MeasuredBlobProjectStorage
 
-                storage = MeasuredBlobProjectStorage(container, settings.namespace, metrics)
+                storage = MeasuredBlobProjectStorage(container, settings.namespace, metrics, access.owner_id)
             with storage.read_scope():
-                yield ProjectFlow(configured_store(), storage)
+                yield ProjectFlow(store, storage)
 
 
 @contextmanager
-def conversation_flow():
-    with project_flow() as projects:
-        yield ConversationFlow(projects.store, storage=projects.storage)
+def conversation_flow(access: Access | None = None):
+    from ai_collage.agent.provider import FoundryModel
+
+    with project_flow(access) as projects:
+        client = (
+            FoundryModel(managed_identity_client_id=access.settings.client_id)
+            if access is not None and access.settings.mode == "Hosted" else None
+        )
+        yield ConversationFlow(projects.store, client=client, storage=projects.storage)

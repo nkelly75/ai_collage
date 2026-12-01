@@ -32,10 +32,14 @@ The complete web workflow supports Local storage by default or explicitly
 selected [development Blob storage](api/README.md#development-blob-mode),
 including conversations, history, Current collage and saved PNG downloads.
 Blob mode keeps authoritative data in Azure while the API/UI run locally.
-Start it with `.\api\start.ps1 -StorageBackend Blob` to use the recorded development
-account and stable `web-dev` workspace without manual storage environment setup;
+Start it with `.\api\start.ps1 -StorageBackend Blob -BlobNamespace web-v4` to use
+the recorded development account with a fresh version-4 workspace, without manual
+storage environment setup. The unchanged default is `web-dev`, not an archive migration;
 add `-Live` only for explicitly authorized model calls.
-CLI/replay remain local; cloud hosting and authentication are not implemented.
+CLI/replay remain local. The API/UI have explicit Local and Hosted modes,
+request-specific admission and owner-scoped storage; actual application hosting,
+trusted ingress and session-policy enforcement remain a separate deployment gate.
+See the [authentication guide](api/README.md#local-and-hosted-authentication).
 019c is complete following real-account verification and user acceptance;
 see [results](planning/019c_results.md).
 
@@ -44,9 +48,10 @@ explicit whole/cover modes, stable `photo_id` values, and a back-to-front
 `layers` array. Rendering preserves authored centres; an agent enlargement may
 minimally reposition resized frames to fit. See the
 [layout field guide](docs/layout-format.md) and generated
-[JSON Schema](docs/layout.schema.json). Format 1 and 2 projects remain
-untouched archives: their PNGs are viewable, but the new CLI does not load or
-migrate their histories. Use a fresh data root for the updated examples.
+[JSON Schema](docs/layout.schema.json). **Project metadata is version 4**;
+this is independent of layout format 3. Older projects remain untouched
+archives: their PNGs are viewable, but the CLI does not load or migrate their
+histories. Use a fresh data root for the updated examples.
 
 ## Where the idea came from
 
@@ -67,7 +72,8 @@ After the one-time [backend setup](api/README.md) and [UI setup](web/README.md),
 open two PowerShell terminals at the repository root:
 
 ```powershell
-# Terminal 1: backend
+# Terminal 1: backend; choose a fresh root for metadata version 4
+$env:AI_COLLAGE_DATA_DIR = Join-Path (Get-Location).Path '.collage-data-web-v4'
 .\api\start.ps1 -Live
 ```
 
@@ -99,7 +105,7 @@ Stop each server with Ctrl+C.
 ## CLI quick start
 
 Use Python 3.12+ and PowerShell from the repository root. Rendering runs offline
-without credentials. These commands use `.collage-data-v3`, separate from any
+without credentials. These commands use `.collage-data-v4`, separate from any
 old `.collage-data` archive; original photos stay unchanged.
 
 ### Setup (once)
@@ -120,8 +126,8 @@ Create a project, apply `emma_tilted_2x3.json`, and open the resulting
 bookshop 4.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 create --project emma-tilted-demo --images .\photos\01_tower_bridge.jpg .\photos\02_breakfast.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
-$tilted = .\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project emma-tilted-demo --layout .\examples\emma_tilted_2x3.json | ConvertFrom-Json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 create --project emma-tilted-demo --images .\photos\01_tower_bridge.jpg .\photos\02_breakfast.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
+$tilted = .\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project emma-tilted-demo --layout .\examples\emma_tilted_2x3.json | ConvertFrom-Json
 Invoke-Item $tilted.render_path
 ```
 
@@ -132,8 +138,8 @@ Bridge 1, Eye 2, bookshop 3, with **no breakfast**. The resulting PNG is
 **1200x1600 (3:4)**.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 create --project emma-london-eye-demo --images .\photos\01_tower_bridge.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
-$londonEye = .\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v3 apply-layout --project emma-london-eye-demo --layout .\examples\emma_london_eye_3x4.json | ConvertFrom-Json
+.\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 create --project emma-london-eye-demo --images .\photos\01_tower_bridge.jpg .\photos\03_london_eye.jpg .\photos\04_daunt_books.jpg
+$londonEye = .\.venv\Scripts\python.exe -m ai_collage --data-dir .\.collage-data-v4 apply-layout --project emma-london-eye-demo --layout .\examples\emma_london_eye_3x4.json | ConvertFrom-Json
 Invoke-Item $londonEye.render_path
 ```
 

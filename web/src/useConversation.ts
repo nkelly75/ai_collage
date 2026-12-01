@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from './api'
+import { ApiError, isHosted } from './api'
 import { generateRequest, interpretRequest, loadConversation, loadOperation, loadSelection, selectCollage } from './conversationApi'
 import type { ConversationView, OperationView, SelectionView } from './conversationApi'
 
@@ -175,7 +175,14 @@ export function useConversation(projectId: string, onSelectionSaved?: () => void
     const task = begin()
     observation.current = null
     update({ busy: initial ? 'loading' : 'checking', error: '', notice: '', paused: false })
-    try { await refresh(task) }
+    try {
+      await refresh(task)
+      if (initial && isHosted() && task.current()
+        && (latest.current.operation && !['completed', 'failed', 'abandoned'].includes(latest.current.operation.status)
+          || latest.current.snapshot?.selection.action)) {
+        update({ blocked: true, paused: true, notice: 'Check status before continuing interrupted work. No request was repeated.' })
+      }
+    }
     catch (error) {
       if (task.current()) update({ error: refreshFailure(error, latest.current.operation, latest.current.failure), blocked: true })
     } finally {

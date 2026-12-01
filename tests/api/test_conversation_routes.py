@@ -25,7 +25,7 @@ def api_flow(monkeypatch):
     model = FakeModel(intent("fresh"), reply())
     settings = ConversationSettings(live=True)
     monkeypatch.setattr(storage_config, "ConversationFlow",
-                        lambda source, *, storage: ConversationFlow(source, settings, model, storage=storage))
+                        lambda source, *, storage, client=None: ConversationFlow(source, settings, model, storage=storage))
     return store, settings, model
 
 

@@ -1,10 +1,11 @@
 # 020b: Application authentication and ownership
 
-**Status:** Draft for review. The user requested this specification, not
-implementation. Behavioral decisions below are agreed; implementation details
-are proposed for approval with this brief. The user intends to commit the
-planning work and cut a new branch before implementation. Do not stage, commit
-or change branches on their behalf.
+**Status:** **Complete and closed with explicit user acceptance on 2026-12-01.**
+Implementation followed the user's planning commit and switch to
+`nkelly/web-deploy`. [020b results](020b_results.md) record offline verification,
+the successful user-led model-free local smoke check and acceptance.
+Hosted enforcement and live model work remain separately gated in 020c/020d.
+Do not stage, commit or change branches on the user's behalf.
 
 ## Outcome and boundaries
 
@@ -25,7 +26,7 @@ No Azure/Entra discovery or changes, resource provisioning, what-if, publishing,
 live Blob/model calls, new hosted environment, proof-retention changes or data
 deletion are authorized. Do not modify the accepted proof package. Reference
 its working patterns without importing its fixtures or lifecycle framework.
-Implementation requires separate approval after review.
+The user's implementation approval covers this offline scope only.
 
 ## Agreed behavior
 
