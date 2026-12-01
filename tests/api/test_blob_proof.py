@@ -204,6 +204,61 @@ def test_cleanup_refuses_escaping_inventory_or_changed_etags(tmp_path, monkeypat
 
 
 @pytest.mark.skipif(os.name != "nt" or shutil.which("powershell.exe") is None, reason="Windows process ownership check")
+@pytest.mark.parametrize("stop,reused,gone,listener,stopped,error", [
+    (True, 0, False, 500, [500, 400, 100], None),
+    (True, 500, False, 500, [], "Process identity changed"),
+    (True, 0, True, 500, [500, 400], None),
+    (False, 0, False, 200, [], "listener not owned"),
+    (False, 0, False, 500, [], None),
+    (False, 500, False, 500, [], "Process identity changed"),
+])
+def test_process_tree_rejects_stale_parent_ids_and_rechecks_identity(stop, reused, gone, listener, stopped, error):
+    wrapper = r"""
+Import-Module Microsoft.PowerShell.Management -ErrorAction Stop
+$start = [datetime]'2026-12-01T10:00:00Z'
+$global:snapshot = @(
+    [pscustomobject]@{ ProcessId=100; ParentProcessId=50; CreationDate=$start.AddSeconds(2) },
+    [pscustomobject]@{ ProcessId=200; ParentProcessId=100; CreationDate=$start.AddSeconds(1) },
+    [pscustomobject]@{ ProcessId=300; ParentProcessId=200; CreationDate=$start.AddSeconds(3) },
+    [pscustomobject]@{ ProcessId=400; ParentProcessId=100; CreationDate=$start.AddSeconds(3) },
+    [pscustomobject]@{ ProcessId=500; ParentProcessId=400; CreationDate=$start.AddSeconds(4) }
+)
+function Get-CimInstance { param($ClassName); $global:snapshot }
+function Get-NetTCPConnection { param($LocalPort,$State); [pscustomobject]@{ OwningProcess=[int]$env:TEST_LISTENER } }
+function Get-Process {
+    param([int]$Id)
+    if ($Id -eq 100 -and $env:TEST_GONE_ROOT -eq '1') {
+        return Microsoft.PowerShell.Management\Get-Process -Id 2147483647 -ErrorAction Stop
+    }
+    $entry = $global:snapshot | Where-Object ProcessId -eq $Id
+    $time = $entry.CreationDate
+    if ($Id -eq [int]$env:TEST_REUSED_PID) { $time = $time.AddSeconds(1) }
+    $process = [pscustomobject]@{ Handle=1; StartTime=$time.AddTicks(3) }
+    $process | Add-Member -MemberType ScriptMethod -Name Dispose -Value {}
+    $process
+}
+function Stop-Process { param([int]$Id,[switch]$Force); $Id }
+foreach ($name in @('Get-CimInstance','Get-NetTCPConnection','Get-Process','Stop-Process')) {
+    if ((Get-Command $name).CommandType -ne 'Function') { throw 'Native process commands must be mocked.' }
+}
+"""
+    result = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+         wrapper + verification.PROCESS_SCRIPT],
+        env={**os.environ, "COLLAGE_PROOF_HOST_PID": "100", "COLLAGE_PROOF_PORT": "12345",
+             "COLLAGE_PROOF_STOP": "1" if stop else "0",
+             "TEST_REUSED_PID": str(reused), "TEST_LISTENER": str(listener),
+             "TEST_GONE_ROOT": "1" if gone else "0"},
+        capture_output=True, text=True, timeout=20,
+    )
+    assert [int(line) for line in result.stdout.splitlines()] == stopped
+    if error is None:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0 and error in result.stderr, result.stderr
+
+
+@pytest.mark.skipif(os.name != "nt" or shutil.which("powershell.exe") is None, reason="Windows process ownership check")
 def test_proof_checks_listener_ownership_and_stops_only_its_processes(tmp_path):
     proof = verification.Proof(tmp_path / "proof", http_requests=40, blob_requests=800)
     with socket.socket() as reservation:

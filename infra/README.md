@@ -1,14 +1,20 @@
-# Development Azure infrastructure
+# Azure infrastructure
 
 Development storage infrastructure for
 [019b](../planning/019-storage-abstraction-and-blob-persistence.md#sequence-and-status).
-These files do not integrate Blob storage into the application. CLI/replay and
-today's Functions/web persistence remain local.
+The top-level templates/scripts manage development storage, not application
+hosting. The API now supports the complete explicitly selected development
+Blob workflow; CLI/replay remain local.
 
 The [019b infrastructure record](../planning/019b-initial-blob-integration.md#deployed-development-target)
-records the deployed account and verified settings. Application integration
-has a [separate draft specification](../planning/019b-blob-storage-implementation.md)
-and remains unapproved.
+records the deployed account and verified settings. Application integration is
+complete and user-accepted; see [019c results](../planning/019c_results.md).
+
+For the separately scoped real hosted application, use the
+[application operator guide](application/README.md). Its configuration, Bicep,
+packaging and focused scripts are prepared offline; deployment still requires
+separate approval. The accepted [020a proof](proofs/020a/README.md) remains
+separate, unchanged evidence. The sections below describe development storage.
 
 ## Scope and security
 
@@ -113,6 +119,6 @@ successful authenticated list (initially `[]`). Newly assigned RBAC permissions 
 take several minutes to propagate. Investigate an authorization error or allow
 propagation; do not enable keys or anonymous access to bypass it.
 
-These are management/read checks, not the later application Blob proof. They do
+These are management/read checks, not the application Blob workflow proof. They do
 not upload photos or invoke models. Keep actual deployment details in the 019b
-infrastructure record; application-code approval remains separate.
+infrastructure record; application evidence belongs in its separate results.

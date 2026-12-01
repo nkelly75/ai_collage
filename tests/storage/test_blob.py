@@ -652,7 +652,7 @@ def test_cleanup_failure_is_logged_without_masking_original_failure(blobs, prepa
     with pytest.raises(StorageUnavailable) as error:
         publish(BlobProjectStorage(container, "test-019b"), prepared)
     assert "primary upload failure" in str(error.value.__cause__)
-    assert "Could not clean an owned Blob candidate" in caplog.text
+    assert '"event":"blob_candidate_cleanup_failed"' in caplog.text
 
 
 def test_oversized_stream_never_publishes_completion(blobs, prepared):
@@ -1189,7 +1189,7 @@ def test_renewal_helper_loss_blocks_dispatch_and_stops_on_exit(web_blob, monkeyp
         assert session.lost and session.identities("attempt") == []
     assert not container.leases
     assert not any(thread.name == "collage-blob-lease" for thread in threading.enumerate())
-    assert "Project lease renewal stopped" in caplog.text
+    assert '"event":"lease_renewal_stopped"' in caplog.text
 
 
 def test_work_deadline_crossing_during_proposal_upload_cannot_publish_it(web_blob, monkeypatch):

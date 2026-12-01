@@ -39,7 +39,7 @@ describe('strict conversation API boundary', () => {
   it.each([
     ['interpretation', 160_000], ['generation', 220_000],
   ])('includes JSON body parsing in the %s deadline (%s ms)', async (stage, timeout) => {
-    vi.mocked(fetch).mockResolvedValue({ status: 200, json: () => new Promise(() => {}) } as Response)
+    vi.mocked(fetch).mockResolvedValue({ status: 200, headers: new Headers(), json: () => new Promise(() => {}) } as Response)
     const work = stage === 'interpretation'
       ? interpretRequest('trip', requestId, 'hello', revision, signal())
       : generateRequest('trip', requestId, revision, signal())

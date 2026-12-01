@@ -1,0 +1,27 @@
+{
+  "subscriptionId": "0c6a09a0-a933-49df-9b6b-b8f65440332f",
+  "tenantId": "23e8e659-3981-4606-969d-075657514eab",
+  "mainUserId": "4e433d0a-a2f2-41b1-8790-0f420d88cf95",
+  "guestUserIds": [
+    "61c338b8-81bf-4ccb-bc0d-027d7fb5c50b"
+  ],
+  "resourceGroup": "ai-collage-prod",
+  "location": "eastus",
+  "staticLocation": "eastus2",
+  "namePrefix": "clg-nk75-prod",
+  "hostStorageName": "stclgnk75prodhost",
+  "dataStorageName": "stclgnk75proddata",
+  "container": "collage",
+  "namespace": "web-v4",
+  "publisherIpv4Cidr": "86.45.13.23/32",
+  "sessionMinutes": 480,
+  "logRetentionDays": 4,
+  "foundryResourceId": "/subscriptions/0c6a09a0-a933-49df-9b6b-b8f65440332f/resourceGroups/ai_nk_2026/providers/Microsoft.CognitiveServices/accounts/nkfoundry26",
+  "foundryEndpoint": "https://nkfoundry26.openai.azure.com/openai/v1/",
+  "modelDeployment": "gpt-5.4-mini",
+  "directory": {
+    "applicationObjectId": "11196d0c-00b4-4e10-9534-2a35a58a559d",
+    "clientId": "e90ad54d-16cc-4935-a482-af60adc3d723",
+    "servicePrincipalId": "55e56508-1a7f-42ef-8e83-b7d25d82b616"
+  }
+}

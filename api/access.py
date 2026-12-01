@@ -4,7 +4,6 @@ import base64
 from dataclasses import dataclass
 import hashlib
 import json
-import logging
 import os
 import re
 from urllib.parse import urlsplit
@@ -22,7 +21,6 @@ OBJECT_CLAIMS = {"oid", "http://schemas.microsoft.com/identity/claims/objectiden
 
 
 def configuration_error() -> FlowError:
-    logging.error("Invalid application execution/authentication configuration.")
     return FlowError("configuration_error", "Application configuration is invalid; contact the operator.", 500)
 
 

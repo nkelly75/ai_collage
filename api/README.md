@@ -436,6 +436,32 @@ Definite pre-publication failures clean only confirmed-owned objects using their
 ETags. Cleanup failures are logged without masking the original failure.
 There is no general Blob deletion API or orphan collector.
 
+### Operational JSON logging
+
+Every adapter request emits compact JSON entry and completion events through
+standard Python logging, with generated `X-Collage-Request-Id`, static route,
+method, status, size and handler duration. A process-local random `worker_id`
+distinguishes Python workers without recording infrastructure/account names.
+Initial-load stages emit start/end records around authorization, project/
+conversation scope (including storage setup/cleanup), list/detail/photo reads
+and conversation worker dispatch. Stage outcomes describe normal return versus
+an escaping exception; the request completion supplies the HTTP status.
+Entry is recorded before authorization/storage work, but cannot observe a
+request that Azure never dispatches into Python.
+Errors add safe codes/classes and bounded
+stack-frame/chained-error metadata, without raw exception messages or appended
+multiline tracebacks. Conversation/Blob diagnostics use the same shared helper.
+Async workers and lease threads retain log correlation without sharing extra
+storage contexts. Payloads, prompts, images, user/project IDs, credentials,
+headers and full URLs/paths are excluded from these application events.
+
+Existing Functions handlers remain in charge; no additional SDK/exporter or
+logging dependency is required. In the prepared deployment, JSON is stored
+inside `AppTraces.Message`, parsed with KQL `parse_json(Message)` rather than
+automatically becoming table columns. Azure's platform/request records remain
+separate standard telemetry. See the [operator guide](../infra/application/README.md#coherent-logs-and-short-retention)
+for restrained collection, gateway diagnostics, retention and remaining live checks.
+
 ### Lightweight local request metrics
 
 For an explicitly agreed user-led measurement run, add an absolute local
@@ -446,7 +472,7 @@ $metrics = Join-Path $env:TEMP ('collage-metrics-' + [guid]::NewGuid().ToString(
 .\api\start.ps1 -StorageBackend Blob -MetricsPath $metrics
 ```
 
-Diagnostics are **off by default**, including when an old metrics environment
+These local metrics are **off by default**, including when an old metrics environment
 variable is inherited. The launcher forwards `AI_COLLAGE_METRICS_PATH` only
 for this opt-in and restores the caller's setting on exit. Direct workers can
 set that variable explicitly. Local mode also supports metrics without Azure.
@@ -512,7 +538,12 @@ agreed integer ceilings first; there are deliberately no default live allowances
 ```
 
 Use the module invocation, not the script path. This starts its own loopback
-Functions hosts and verifies listener ownership. A dedicated entrypoint uses
+Functions hosts and verifies listener ownership. Process ancestry also checks
+creation times to reject stale parent PIDs. Before checking a listener or
+stopping a process, it pins a process handle and rechecks creation time; changed
+identities fail closed. Cleanup stops descendants before the launcher and
+treats an already-exited owned process as successful cleanup, not a Windows
+PowerShell failure exit. A dedicated entrypoint uses
 four tiny generated 3:4 PNGs (at most 1 MiB together) and exactly four scripted
 interpretation/generation replies for P001/P002. The small recipe subset comes
 from archived `project-02`; its originals and persisted records are not uploaded
@@ -591,9 +622,12 @@ Test ownership follows the source responsibility, not its execution environment.
 Both environments import the same checkout source; no dependency changes are
 needed for this organization.
 
-Future deployment must package the entry point, host config, requirements and
-shared `ai_collage` source, with target-platform dependencies, not Windows
-venvs or reliance on this PowerShell import-path convenience. Deployment and authentication remain separately scoped; completed web Blob
+The offline [application deployment package](../infra/application/README.md)
+stages the real entry point/host config, shared `ai_collage` source, prompts
+and layout guide, resolving the transitive requirements manifests for a
+later Core Tools remote Linux build. It does not ship Windows venvs or rely
+on the local launcher's import-path convenience. Cloud publication and
+authenticated hosted verification remain separately gated; completed web Blob
 persistence has completed its separately approved live proof and user acceptance;
 see [019c results](../planning/019c_results.md).
 

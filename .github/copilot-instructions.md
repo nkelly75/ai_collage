@@ -5,11 +5,11 @@ photos, not AI image regeneration. Read the planning index for current status,
 approval gates, and links to phase results; scripted/offline success is not
 user sign-off.
 
-Read first:
+Start with the [planning index's current status](../planning/README.md#current-status).
+Read other references only as needed for the task; prefer relevant sections
+and reuse context already loaded rather than repeatedly reading every entry point:
 - [README](../README.md): overview, Quick start, and examples.
 - [Architecture](../architecture.md): package boundaries and CLI/web/API flows.
-- [Planning index](../planning/README.md): current status, vision, historical
-  decisions, and future-phase approval conventions.
 - [CLI guide](../docs/cli-guide.md): workflows, storage, limits, and verification.
 - [Layout field guide](../docs/layout-format.md) and
   [JSON Schema](../docs/layout.schema.json): current layout contract.
@@ -19,6 +19,10 @@ Working rules:
   the planning index summarizes status and links, and these instructions hold
   durable rules and references. Keep phase evidence, metrics, and accounting
   in the relevant results record; link rather than repeat them elsewhere.
+- Keep active session plans/todos limited to current work; archive superseded
+  tracking without changing its outcomes. Compaction handoffs should retain the
+  current goal/state, open issues, approval boundaries, next step and essential
+  file pointers, not diagnostic chronology, raw logs or expired test budgets.
 - Keep [architecture.md](../architecture.md) current when package responsibilities,
   entry points, dependencies or persistence flows change. Describe implemented
   behavior; keep future plans and phase accounting in the planning records.

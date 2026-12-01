@@ -23,6 +23,7 @@ from ..agent.photo_references import receipt_question
 from ..agent.requests import RequestLog, StageTimeout, WorkTimeout, call_budget
 from ..engine.models import MAX_JSON_BYTES, CollageError, validate_project_id
 from ..engine.projects import ProjectStore
+from ..diagnostics import log_event, log_exception
 from ..storage.contracts import (
     ConversationStorage, ProjectNotFound, ProjectStorage, StorageBusy,
     StorageOutcomeUnknown, StorageUnavailable,
@@ -207,7 +208,7 @@ class ConversationFlow:
             except ProjectNotFound as exc:
                 raise FlowError("not_found", "Project not found.", 404) from exc
             except (CollageError, ValidationError) as exc:
-                logging.info("Conversation storage snapshot unavailable: %s", type(exc).__name__)
+                log_event("conversation_storage_snapshot_unavailable", error_type=type(exc).__name__)
                 raise FlowError("invalid_conversation_state", "Saved conversation is invalid; check its preserved state.", 409) from exc
             token = self._session.set(session)
             try:
@@ -314,7 +315,7 @@ class ConversationFlow:
                     conversation._fresh()
                     return conversation, operations, actions, digest(core + op_bytes)
             except (CollageError, ValidationError, FileNotFoundError) as exc:
-                logging.info("Conversation snapshot unavailable: %s", type(exc).__name__)
+                log_event("conversation_snapshot_unavailable", error_type=type(exc).__name__)
         raise FlowError("invalid_conversation_state", "Saved conversation is changing or invalid; check its preserved state.", 409)
 
     def _core_bytes(self, conversation: Conversation) -> bytes:
@@ -547,7 +548,7 @@ class ConversationFlow:
             except ProposalNotFound as exc:
                 raise FlowError("not_found", "Proposal not found.", 404) from exc
             except (CollageError, ValidationError, FileNotFoundError) as exc:
-                logging.info("Published proposal image unavailable: %s", type(exc).__name__)
+                log_event("proposal_image_unavailable", error_type=type(exc).__name__)
                 raise FlowError("invalid_preview", "Published proposal image is invalid; no image was returned.", 409) from exc
 
     async def interpret(self, project_id: str, submission: Submission) -> tuple[dict, bool]:
@@ -612,8 +613,8 @@ class ConversationFlow:
                 result = await conversation.interpret(operation.submission.prompt, self.client or FoundryModel(), log)
             else:
                 result = await conversation.generate(operation.prepared, self.client or FoundryModel(), log)
-        except (StorageUnavailable, StorageOutcomeUnknown):
-            logging.exception("Storage stopped the stage; its durable claim is preserved.")
+        except (StorageUnavailable, StorageOutcomeUnknown) as exc:
+            log_exception("stage_storage_stopped", exc)
             raise
         except (CollageError, OSError, ValidationError) as exc:
             known = isinstance(exc, (StageTimeout, WorkTimeout, RequestRejected))
@@ -642,12 +643,13 @@ class ConversationFlow:
                 if known else
                 "Outcome unknown. Publication or storage may be incomplete; inspect preserved state before another paid request."
             )
-            logging.warning("Conversation operation %s stopped (%s, known=%s)",
-                            operation.submission.request_id, type(exc).__name__, known, exc_info=not known)
+            status = 504 if timeout else 422 if known else 500
+            log_event("conversation_stage_stopped", level=logging.WARNING, code=code, status=status,
+                      error_type=type(exc).__name__, outcome_known=known)
             self._save(operation.model_copy(update={
                 "status": "failed" if known else "uncertain", "error": SafeError(code=code, message=message),
             }))
-            raise FlowError(code, message, 504 if timeout else 422 if known else 500) from exc
+            raise FlowError(code, message, status) from exc
         if isinstance(result, PreparedGeneration):
             operation = operation.model_copy(update={
                 "status": "prepared", "prepared": result, "summary": intent_summary(result),

@@ -1,0 +1,7 @@
+{
+  "name": "ai-collage-application-deployment",
+  "private": true,
+  "devDependencies": {
+    "@azure/static-web-apps-cli": "2.1.0"
+  }
+}

@@ -16,9 +16,11 @@ repaired 60-second request have succeeded; [gate 3 closeout](planning/020a_resul
 records the user's successful closure, limitations and unchanged retention cutoff.
 Two-worker experiments are excluded.
 Real application admission/ownership and session UX are implemented and checked
-offline in [020b](planning/020b_results.md), pending the user-led local smoke
-check and acceptance. Application Azure ingress, permissions and session-policy
-enforcement remain unverified until 020c.
+offline in [020b](planning/020b_results.md), now closed with the user's successful
+model-free local smoke check and explicit acceptance. Application Azure ingress,
+permissions and session-policy enforcement remain unverified until 020c.
+The authorized [020c offline package](planning/020c_results.md) is prepared for
+review; [application tooling](infra/application/README.md) is not deployed.
 Authoring approval alone is not approval to provision
 resources, change Entra configuration or execute live tests.
 
@@ -239,8 +241,30 @@ Bicep should describe Azure resources, managed identities, role assignments,
 routing, Easy Auth settings and origin restrictions. Building/publishing UI and
 Functions packages is a separate deployment step. Entra registrations, enterprise
 application assignment and invitations require suitable directory permissions,
-separate from Azure resource deployment permissions. Scripts/CLI are acceptable;
-the Microsoft Graph Bicep extension is optional, not an automation prerequisite.
+separate from Azure resource deployment permissions. For 020c, use small
+PowerShell wrappers around Azure CLI/Microsoft Graph rather than introducing
+the Graph Bicep extension.
+
+The [020c brief](planning/020c-real-application-deployment.md) records the agreed
+three checkpoints and approval boundaries. The prepared
+[application tooling](infra/application/README.md) uses one
+non-secret configuration under `infra`, deterministic names and
+recorded permanent registration IDs, not repeated terminal environment setup
+or proof-style lifecycle state. Initial Functions capacity is 2 GiB, maximum
+one instance and HTTP concurrency one, subject to supported platform settings.
+Start ordinary testing with eight-hour sessions; only afterward use a temporary
+30-minute configuration, then restore and read back the normal policy.
+Costs are controlled through scope/capacity and reviewed afterward, not tight
+proof-era spending/request ceilings. These are decisions, not deployed facts.
+
+Authorized [020b afterthoughts](planning/020b_results.md#authorized-afterthoughts-guests-and-coherent-logging)
+add a guest-ID array (still only the established guest), safe single-record JSON
+application events, and offline monitoring declarations. Functions uses its host
+managed identity with workspace-based Application Insights; Front Door access
+logs use IP/URI scrubbing. Four-day analytics/total **table** retention is the
+target, not the workspace's 30-day bootstrap default. Real ingestion, JSON
+parsing, scrubbing and effective retention remain deployment checks; see the
+[operator guide](infra/application/README.md#coherent-logs-and-short-retention).
 
 Prefer the documented [Easy Auth managed-identity client assertion](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-provider-aad#use-a-managed-identity-instead-of-a-secret)
 for the workforce provider: a dedicated user-assigned identity trusted by the
@@ -280,9 +304,9 @@ or RG deletion does not clean up directory objects or stop unrelated charges.
 
 | Area | Decision still needed |
 |---|---|
-| Functions hosting | Select real application capacity and deadlines using the proven East US Flex baseline; establish behaviour under the actual workload. |
+| Functions hosting | Validate/deploy the agreed 2 GiB, one-instance/concurrency-one East US Flex starting point and compatible deadlines; establish behaviour under the actual workload. |
 | Trusted ingress and routing | Apply the proven gateway controls to the real SPA/API and confirm error/fallback behaviour. |
-| Identity and admission | Integrate verified request identities, stable owner keys and admission enforcement throughout real project operations; verify cross-user isolation. |
+| Identity and admission | Deploy the 020b-implemented identities, stable owner keys and admission enforcement; verify real trusted ingress and cross-user isolation. |
 | Browser sessions | Implement the agreed fixed eight-hour/no-renewal policy and denied-access UX; cover CSRF across real mutation methods. Verify lifetime, refresh denial and removal in 020c; restart/scale-out remain untested by the bounded proof. |
 | Service credentials | Configure application Blob/Foundry permissions and permanent registration/consent using proven secretless patterns; keep publishing credentials separate. |
 | Operations | Implement thin standard deployment wrappers, useful safe diagnostics and an explicit retained-data/directory lifecycle. Earlier transient HTML 503s remain unexplained. |

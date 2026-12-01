@@ -10,6 +10,7 @@ import { RealWorkspace } from './RealWorkspace'
 import { Setup } from './Setup'
 import { SessionBoundary } from './Session'
 import { useHostedSession } from './sessionContext'
+import { diagnosticView } from './diagnostics'
 
 function Projects() {
   const [items, setItems] = useState<Summary[] | null>(null)
@@ -79,6 +80,7 @@ function PrivateApp() {
   const id = path.startsWith('/projects/') ? path.slice('/projects/'.length) : ''
   const isProject = Boolean(id) && !projectIdError(id)
   useEffect(() => {
+    diagnosticView(path)
     document.title = `${isProject ? id : path === '/new' ? 'New project' : 'Projects'} - Collage studio`
   }, [id, isProject, path])
   return <Container fluid className={`app-shell${isProject ? ' project-shell' : ''}`}>

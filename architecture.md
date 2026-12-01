@@ -17,7 +17,9 @@ contains synthetic Functions/UI and guarded infrastructure scripts, not a
 second collage implementation. It imports no collage packages and connects
 neither to application data nor Foundry; deployment remains user-triggered.
 Its static proof UI is published with a proof-local, package-pinned official
-SWA CLI; this tooling is not an application dependency.
+SWA CLI; this tooling is not an application dependency. Separate
+[application tooling](infra/application/README.md) prepares the real packages
+and infrastructure declarations; it has not deployed the application.
 
 ## Packages and adapters
 
@@ -26,11 +28,13 @@ SWA CLI; this tooling is not an application dependency.
 | `ai_collage\engine` | Offline layout/project contracts, geometry, photo validation, deterministic rendering and project storage. | [Models](ai_collage/engine/models.py), [geometry](ai_collage/engine/geometry.py), [imaging](ai_collage/engine/imaging.py), [ProjectStore](ai_collage/engine/projects.py) |
 | `ai_collage\agent` | Conversation state, photo-reference memory, interpretation, proposals, local editing-source selection and acceptance; optional, bounded model requests. Uses the engine to validate and render, rather than generating replacement images. | [Conversation](ai_collage/agent/conversation.py), [requests](ai_collage/agent/requests.py), [provider](ai_collage/agent/provider.py) |
 | `ai_collage\application` | User-operation orchestration across engine and agent capabilities. Coordinates projects, durable split-stage/selection operations, read-only transcript/preview projection and backend-owned request claims. | [ProjectFlow](ai_collage/application/projects.py), [ConversationFlow](ai_collage/application/conversation.py) |
+| `ai_collage\diagnostics.py` | Standard-library-only safe JSON operational events and request-local log correlation, shared by API, application and Blob storage. Does not install handlers or an exporter. | [Diagnostics](ai_collage/diagnostics.py) |
 | `ai_collage\storage` | Typed project/conversation persistence, logical record identities, proposal packages and backend-owned mutation guards. Local retains existing paths; Blob publishes immutable records through a leased head. Azure SDK imports stay in the Blob module. | [Contracts](ai_collage/storage/contracts.py), [LocalProjectStorage](ai_collage/storage/local.py), [BlobProjectStorage](ai_collage/storage/blob.py) |
 | `ai_collage\cli` | Command parsing and terminal presentation for engine, conversation and evaluation operations. | [Main CLI](ai_collage/cli/main.py), [chat](ai_collage/cli/chat.py) |
 | `ai_collage\evaluation` | Scripted conversation replay and offline assessment of saved evidence; tooling, not part of an ordinary web request. Live replay requires separate authorization. | [Replay](ai_collage/evaluation/replay.py), [assessment](ai_collage/evaluation/assess.py) |
 | `api` | Thin Functions adapter: execution configuration, Easy Auth principal/admission and Origin checks, immutable per-request owner context, storage/service credential selection and HTTP translation. | [Admission](api/access.py), [Functions](api/function_app.py), [storage selection](api/storage_config.py), [launcher](api/start.ps1) |
 | `web` | React/TypeScript UI, admitted-session lifecycle, temporary selection previews and API client for real saved projects, not another renderer or language interpreter. | [Session](web/src/Session.tsx), [App](web/src/App.tsx), [API client](web/src/api.ts), [workspace](web/src/RealWorkspace.tsx) |
+| `infra\application` | Non-secret target configuration, Bicep resources/auth/RBAC/routing, focused directory/deployment/publishing/readback/session wrappers and real-source staging; separate tooling, not another backend. | [Operator guide](infra/application/README.md), [configuration](infra/application/prod.json), [Bicep](infra/application/bicep/main.bicep), [packaging](infra/application/package.ps1) |
 
 ## How the entry points fit together
 
@@ -167,7 +171,32 @@ These values are process-local and restored on exit; the launcher performs no
 account discovery, sign-in or model preflight. Direct workers still require
 explicit Blob environment configuration.
 
-Opt-in local diagnostics belong to the API adapter, not the engine or
+Operational events use the shared standard-library diagnostics helper. The API
+enables informational events through existing Functions handlers, adds a
+generated correlation response header, and emits one compact JSON completion
+per request. Error events contain bounded structural metadata, not payloads or
+raw exception text. Async worker handoff preserves request correlation; Blob
+lease threads explicitly inherit only that log context, not storage contexts.
+Shared CLI error/warning events use the same safe format without enabling
+informational logging globally.
+
+Application infrastructure declares workspace-based Application Insights using
+host-managed-identity ingestion, plus Front Door access diagnostics with IP/URI
+scrubbing. Functions' built-in integration stores application JSON messages in
+`AppTraces`; no Python telemetry SDK or second ingestion path is added.
+Request entry/completion and timed authorization/storage-scope/read/worker-dispatch
+stages share generated request and process-local worker IDs. Entry precedes
+application work, not Azure's pre-dispatch hosting/auth layers.
+The web entrypoint installs bounded document-local diagnostics before React
+startup; shared API transport and passive image/resource observers record only
+safe route/timing/status metadata. A page-level download control exports the
+last 300 events on explicit user action, without automatic upload, durable
+browser storage, extra API requests or changes to native image URLs/loading.
+Access loss/account replacement clears the retained browser timeline.
+The [operator guide](infra/application/README.md#coherent-logs-and-short-retention)
+describes bootstrap/table retention and actual deployed checks still required.
+
+Opt-in local request metrics belong to the API adapter, not the engine or
 persistence contracts. `request_metrics.py` uses request-local context across
 the async worker handoff and appends safe route/status/size/timing records to
 the launcher-selected JSONL file. `blob_metrics.py` decorates the existing
@@ -175,7 +204,8 @@ transport (including any proof guard) and times complete metadata/list/read
 operations without changing retries, validation or storage behavior. Nested
 reads are not double-counted; transport attempts are not billing/budget counts.
 The browser Network panel supplies the separate host/transfer cross-check.
-Metrics are disabled normally and never send telemetry.
+These file metrics are disabled normally and never send telemetry themselves;
+they are separate from operational logging and hosted Azure collection.
 
 Blob publication initially uploads original photos and normal project/state
 records under a unique candidate attempt, then conditionally creates one strict
@@ -368,6 +398,14 @@ requires manual Check status after reopening. No cookie/token manager, browser
 draft persistence, automatic renewal or mutation replay is introduced.
 Vite's default production build is Hosted; explicit Local builds support
 loopback preview, and invalid/cross-origin Hosted configuration fails.
-Deployment packaging and real authenticated cloud verification remain future work;
-see the [API](api/README.md) and
+Application deployment staging copies the real Functions entry point and shared
+engine/agent/application/storage source, prompts and layout field guide. It
+generates production requirements from the existing transitive manifests,
+not from a Windows virtualenv. The publishing wrapper builds the Hosted UI,
+then uses standard Core Tools remote Linux build and a separately pinned
+application-local SWA CLI when explicitly authorized. Bicep declares separate
+host/auth/workload identities, host/application storage, gateway-only ingress,
+Easy Auth and disabled model work. Session updates target only the auth child.
+These are implemented tooling paths, not verified deployed behavior; real
+authenticated cloud verification remains gated. See the [API](api/README.md) and
 [UI](web/README.md) guides for current setup and limits.

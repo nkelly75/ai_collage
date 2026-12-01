@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessEvents, admitBrowserAccess, apiUrl, assetUrl, checkImageSession, clearBrowserAccess,
   ApiError, listProjects, loadProject, request, saveProject } from './api'
+import { clearDiagnostics, diagnosticsSnapshot } from './diagnostics'
 
 const size = { width: 1600, height: 900 }
 const detail = {
@@ -12,13 +13,13 @@ function signal() { return new AbortController().signal }
 function response(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status })
 }
-beforeEach(() => { vi.useFakeTimers() })
+beforeEach(() => { vi.useFakeTimers(); clearDiagnostics() })
 afterEach(() => { vi.unstubAllEnvs() })
 
 describe('bounded API requests', () => {
   it('includes response parsing in the read deadline', async () => {
     vi.mocked(fetch).mockResolvedValue({
-      status: 200, json: () => new Promise(() => {}),
+      status: 200, headers: new Headers(), json: () => new Promise(() => {}),
     } as Response)
     const result = expect(listProjects(signal())).rejects.toMatchObject({ message: 'Backend request timed out.' })
     await vi.advanceTimersByTimeAsync(19_999)
@@ -26,6 +27,31 @@ describe('bounded API requests', () => {
     await vi.advanceTimersByTimeAsync(1)
     await result
     expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true)
+    expect(diagnosticsSnapshot().events.at(-1)).toMatchObject({
+      event: 'request_failed', route: 'collection', status: 200, error: 'timeout', duration_ms: 20_000,
+    })
+  })
+
+  it('records safe fetch stages and correlation without exporting paths, queries, bodies or response payloads', async () => {
+    const requestId = '12345678-1234-4234-8234-123456789abc'
+    const edge = '20261201T130000Z-safe-reference'
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ private: 'private-response' }), {
+      headers: { 'X-Collage-Request-Id': requestId, 'X-Azure-Ref': edge },
+    }))
+    await request('/api/projects/private-project?secret=private-query', signal())
+    const rows = diagnosticsSnapshot().events.filter(row => row.route === 'detail')
+    expect(rows.map(row => row.event)).toEqual(['request_started', 'response_received', 'request_completed'])
+    expect(new Set(rows.map(row => row.request)).size).toBe(1)
+    expect(rows[1]).toMatchObject({ status: 200, request_id: requestId, edge_reference: edge })
+    expect(JSON.stringify(diagnosticsSnapshot())).not.toContain('private')
+
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('private-platform-error', { status: 503,
+      headers: { 'X-Azure-Ref': edge } }))
+    await expect(request('/api/projects/private-project', signal())).rejects.toMatchObject({ status: 503 })
+    expect(diagnosticsSnapshot().events.at(-1)).toMatchObject({
+      event: 'request_failed', route: 'detail', status: 503, error: 'http',
+    })
+    expect(JSON.stringify(diagnosticsSnapshot())).not.toContain('private')
   })
 
   describe('hosted request boundary', () => {
@@ -73,7 +99,7 @@ describe('bounded API requests', () => {
       let finish!: (value: unknown) => void
       let fail!: (cause: Error) => void
       vi.mocked(fetch).mockResolvedValueOnce({
-        status, json: () => new Promise((resolve, reject) => { finish = resolve; fail = reject }),
+        status, headers: new Headers(), json: () => new Promise((resolve, reject) => { finish = resolve; fail = reject }),
       } as Response)
       const result = expect(listProjects(signal())).rejects.toMatchObject({ name: 'AbortError' })
       await vi.advanceTimersByTimeAsync(1)

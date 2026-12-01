@@ -90,6 +90,34 @@ full images for the history list.
 
 ## What to try
 
+### Built-in load diagnostics
+
+**Load diagnostics** at the bottom of the page provides **Download diagnostics**,
+including on access/error screens. Recording starts before React/session startup.
+The bounded, in-memory report retains the latest 300 events for this document:
+safe navigation categories, API start/headers/body completion/failure (including
+timeouts/aborts), native image attachment/load/error and browser resource timings.
+API responses include validated application/Front Door correlation IDs when
+available. Native image failures rely on resource timing and UTC correlation,
+not an extra fetch to inspect their headers.
+
+The report excludes raw URLs/query strings, account/project identifiers,
+payloads, photo contents, cookies and credentials. It is not automatically
+uploaded, persisted or sent to analytics; reload discards it and access loss/
+account replacement clears the retained timeline. Image URLs, CORS, source
+assignment, concurrency, retries and deadlines are unchanged.
+Unsupported observers are reported; unavailable resource status/timings do
+not prove server success or absence of a request. Image attachment state can
+show immediate decoded reuse without implying another network load.
+
+For a fresh-load problem, refresh **Projects**, open the saved project once,
+wait for success/failure, then download the report before refreshing again.
+Share that file and the observed result for correlation with server logs.
+No Console script, browser prototype patch or diagnostic query parameter is
+needed.
+
+### Normal workflows
+
 1. **Projects** (`/`) loads saved IDs, photo counts and canvas dimensions from
    Python. Loading, empty and failed states are distinct; failures offer manual
    retry. API failures never substitute a sample project.

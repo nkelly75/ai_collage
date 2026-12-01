@@ -28,30 +28,68 @@ PROCESS_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
 $rootProcessId = [int]$env:COLLAGE_PROOF_HOST_PID
 $processes = @(Get-CimInstance Win32_Process)
-$ids = [Collections.Generic.HashSet[int]]::new()
-[void]$ids.Add($rootProcessId)
+$root = @($processes | Where-Object ProcessId -eq $rootProcessId)
+if ($root.Count -ne 1 -or -not $root[0].CreationDate) {
+    throw 'Cannot establish the owned launcher creation time.'
+}
+$owned = @{ $rootProcessId = $root[0] }
 do {
     $changed = $false
     foreach ($process in $processes) {
-        if ($ids.Contains([int]$process.ParentProcessId) -and $ids.Add([int]$process.ProcessId)) {
-            $changed = $true
+        $processId = [int]$process.ProcessId
+        $parentId = [int]$process.ParentProcessId
+        if ($owned.ContainsKey($parentId) -and -not $owned.ContainsKey($processId)) {
+            if (-not $process.CreationDate) { throw 'Cannot establish a descendant creation time.' }
+            # A surviving child of a previous PID owner predates the new parent.
+            if ($process.CreationDate -ge $owned[$parentId].CreationDate) {
+                $owned[$processId] = $process
+                $changed = $true
+            }
         }
     }
 } while ($changed)
+function Open-OwnedProcess($entry) {
+    $current = Get-Process -Id ([int]$entry.ProcessId) -ErrorAction Stop
+    try {
+        # Pin the process object so this PID cannot be recycled during the action.
+        $null = $current.Handle
+        $actual = $current.StartTime.ToUniversalTime().Ticks
+        $expected = $entry.CreationDate.ToUniversalTime().Ticks
+        # CIM creation timestamps have microsecond, not FILETIME, precision.
+        if (($actual - ($actual % 10)) -ne ($expected - ($expected % 10))) {
+            throw 'Process identity changed since ownership was checked; refusing the action.'
+        }
+        return $current
+    } catch {
+        $current.Dispose()
+        throw
+    }
+}
 if ($env:COLLAGE_PROOF_STOP -eq '1') {
-    foreach ($processId in @($ids | Where-Object { $_ -ne $rootProcessId }) + @($rootProcessId)) {
+    $targets = @($owned.Values | Where-Object ProcessId -ne $rootProcessId | Sort-Object CreationDate -Descending)
+    foreach ($entry in $targets + @($root[0])) {
+        $current = $null
         try {
-            Stop-Process -Id $processId -Force -ErrorAction Stop
+            $current = Open-OwnedProcess $entry
+            Stop-Process -Id ([int]$entry.ProcessId) -Force -ErrorAction Stop
         } catch [Microsoft.PowerShell.Commands.ProcessCommandException] {
             if ($_.FullyQualifiedErrorId -notlike 'NoProcessFoundForGivenId,*') { throw }
+        } finally {
+            if ($null -ne $current) { $current.Dispose() }
         }
     }
 } else {
     $owners = @(Get-NetTCPConnection -LocalPort ([int]$env:COLLAGE_PROOF_PORT) -State Listen)
-    if (-not $owners -or @($owners | Where-Object { -not $ids.Contains([int]$_.OwningProcess) }).Count) {
+    if (-not $owners -or @($owners | Where-Object { -not $owned.ContainsKey([int]$_.OwningProcess) }).Count) {
         throw 'Proof refused a listener not owned by its Functions process tree.'
     }
+    foreach ($owner in $owners) {
+        $current = Open-OwnedProcess $owned[[int]$owner.OwningProcess]
+        $current.Dispose()
+    }
 }
+# Windows PowerShell otherwise preserves a handled NoProcessFound as exit 1.
+exit 0
 """
 
 

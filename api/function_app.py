@@ -1,6 +1,5 @@
 import asyncio
 import json
-import logging
 
 import azure.functions as func
 from pydantic import ValidationError
@@ -13,9 +12,11 @@ from ai_collage.storage.contracts import StorageOutcomeUnknown, StorageUnavailab
 from storage_config import conversation_flow, project_flow
 from request_metrics import measure_request
 from access import authorize
+from ai_collage.diagnostics import configure_api_logging, log_failure, log_request, log_stage
 
 
 MAX_BODY_BYTES = 160 * 1024 * 1024
+configure_api_logging()
 app = func.FunctionApp()
 
 
@@ -53,33 +54,43 @@ def create_project(req: func.HttpRequest, flow: ProjectFlow) -> dict:
 
 
 def dispatch(req: func.HttpRequest, operation: str) -> func.HttpResponse:
-    try:
-        with measure_request(req.method, operation) as metrics:
-            response = _dispatch_project(req, operation)
-            if metrics is not None:
-                metrics.complete(response.status_code, len(response.get_body()))
-                response.headers["X-Collage-Metrics-Id"] = metrics.identifier
-            return response
-    except FlowError as exc:
-        return request_error(exc)
+    with log_request(req.method, operation) as request_log:
+        try:
+            with measure_request(req.method, operation) as metrics:
+                response = _dispatch_project(req, operation)
+                if metrics is not None:
+                    metrics.complete(response.status_code, len(response.get_body()))
+                    response.headers["X-Collage-Metrics-Id"] = metrics.identifier
+        except FlowError as exc:
+            response = request_error(exc)
+        request_log.complete(response.status_code, len(response.get_body()))
+        response.headers["X-Collage-Request-Id"] = request_log.identifier
+        return response
 
 
 def _dispatch_project(req: func.HttpRequest, operation: str) -> func.HttpResponse:
     try:
-        access = authorize(req)
-        with project_flow(access) as flow:
+        with log_stage("authorize"):
+            access = authorize(req)
+        with log_stage("project_scope"), project_flow(access) as flow:
             if operation == "collection":
                 if req.method == "POST":
-                    result = create_project(req, flow)
+                    with log_stage("create_project"):
+                        result = create_project(req, flow)
                     return json_response(result, 201, Location=f"/api/projects/{result['project_id']}")
-                return json_response({"projects": flow.list()})
+                with log_stage("list_projects"):
+                    result = flow.list()
+                return json_response({"projects": result})
             project_id = req.route_params["project_id"]
             if operation == "detail":
-                return json_response(flow.detail(project_id))
+                with log_stage("read_project"):
+                    result = flow.detail(project_id)
+                return json_response(result)
             number = req.route_params["photo_id"]
             if not number.isascii() or not number.isdecimal() or len(number) > 2:
                 raise FlowError("not_found", "Photo not found.", 404)
-            raw, content_type = flow.photo(project_id, int(number))
+            with log_stage("read_photo"):
+                raw, content_type = flow.photo(project_id, int(number))
             return func.HttpResponse(raw, mimetype=content_type, headers={
                 "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
             })
@@ -89,26 +100,25 @@ def _dispatch_project(req: func.HttpRequest, operation: str) -> func.HttpRespons
 
 def request_error(exc: Exception) -> func.HttpResponse:
     if isinstance(exc, FlowError):
+        log_failure(exc.code, exc, exc.status)
         return json_response({"error": {"code": exc.code, "message": str(exc)}}, exc.status)
     if isinstance(exc, StorageOutcomeUnknown):
-        logging.exception("Blob publication outcome is unknown")
+        log_failure("outcome_unknown", exc, 500)
         return json_response({"error": {
             "code": "outcome_unknown", "message": "Publication may have completed; inspect saved project/request/action state before any retry.",
         }}, 500)
     if isinstance(exc, StorageUnavailable):
-        logging.exception("Blob storage operation failed")
+        log_failure("storage_unavailable", exc, 503)
         return json_response({"error": {
             "code": "storage_unavailable", "message": "Blob storage is unavailable; check access and saved state.",
         }}, 503)
     if isinstance(exc, (ValidationError, CollageError, ValueError)):
-        logging.info("Invalid API request: %s", type(exc).__name__)
         code, message, status = "invalid_request", "Invalid request ID, body or saved resource.", 400
     elif isinstance(exc, OSError):
-        logging.exception("Local storage operation failed")
         code, message, status = "storage_error", "Local storage operation failed; check saved state before retrying.", 500
     else:
-        logging.exception("Unexpected API failure")
         code, message, status = "server_error", "Operation failed; check saved state before retrying.", 500
+    log_failure(code, exc, status)
     return json_response({"error": {"code": code, "message": message}}, status)
 
 
@@ -123,11 +133,14 @@ def json_body(req: func.HttpRequest) -> object:
 
 def _dispatch_conversation(req: func.HttpRequest, operation: str) -> func.HttpResponse:
     try:
-        access = authorize(req)
-        with conversation_flow(access) as flow:
+        with log_stage("authorize"):
+            access = authorize(req)
+        with log_stage("conversation_scope"), conversation_flow(access) as flow:
             project_id = req.route_params["project_id"]
             if operation == "conversation":
-                return json_response(flow.detail(project_id))
+                with log_stage("read_conversation"):
+                    result = flow.detail(project_id)
+                return json_response(result)
             if operation == "requests":
                 submission = Submission.model_validate(json_body(req))
                 result, created = asyncio.run(flow.interpret(project_id, submission))
@@ -156,15 +169,19 @@ def _dispatch_conversation(req: func.HttpRequest, operation: str) -> func.HttpRe
 
 async def dispatch_conversation(req: func.HttpRequest, operation: str) -> func.HttpResponse:
     # Rendering and snapshot validation must not occupy the Functions event loop.
-    try:
-        with measure_request(req.method, operation) as metrics:
-            response = await asyncio.to_thread(_dispatch_conversation, req, operation)
-            if metrics is not None:
-                metrics.complete(response.status_code, len(response.get_body()))
-                response.headers["X-Collage-Metrics-Id"] = metrics.identifier
-            return response
-    except FlowError as exc:
-        return request_error(exc)
+    with log_request(req.method, operation) as request_log:
+        try:
+            with measure_request(req.method, operation) as metrics:
+                with log_stage("worker_dispatch"):
+                    response = await asyncio.to_thread(_dispatch_conversation, req, operation)
+                if metrics is not None:
+                    metrics.complete(response.status_code, len(response.get_body()))
+                    response.headers["X-Collage-Metrics-Id"] = metrics.identifier
+        except FlowError as exc:
+            response = request_error(exc)
+        request_log.complete(response.status_code, len(response.get_body()))
+        response.headers["X-Collage-Request-Id"] = request_log.identifier
+        return response
 
 
 @app.route(route="projects", methods=["GET", "POST"], auth_level=func.AuthLevel.ANONYMOUS)
@@ -174,11 +191,16 @@ def projects(req: func.HttpRequest) -> func.HttpResponse:
 
 @app.route(route="session", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
 def session(req: func.HttpRequest) -> func.HttpResponse:
-    try:
-        access = authorize(req)
-        return json_response({"mode": access.settings.mode, "identity": access.owner_id})
-    except Exception as exc:
-        return request_error(exc)
+    with log_request(req.method, "session") as request_log:
+        try:
+            with log_stage("authorize"):
+                access = authorize(req)
+            response = json_response({"mode": access.settings.mode, "identity": access.owner_id})
+        except Exception as exc:
+            response = request_error(exc)
+        request_log.complete(response.status_code, len(response.get_body()))
+        response.headers["X-Collage-Request-Id"] = request_log.identifier
+        return response
 
 
 @app.route(route="projects/{project_id}", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)

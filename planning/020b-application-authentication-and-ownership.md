@@ -7,6 +7,13 @@ the successful user-led model-free local smoke check and acceptance.
 Hosted enforcement and live model work remain separately gated in 020c/020d.
 Do not stage, commit or change branches on the user's behalf.
 
+After this baseline acceptance and 020c checkpoint-1 preparation, the user
+separately authorized guest-array support and coherent structured logging as
+020b afterthoughts, including offline monitoring declarations and a four-day
+retention target where supported. See the [separate afterthought record](020b_results.md#authorized-afterthoughts-guests-and-coherent-logging).
+That extension does not authorize cloud execution or inherit user acceptance
+from the original closeout.
+
 ## Outcome and boundaries
 
 Make the real Functions API and React UI ready for the authenticated deployment

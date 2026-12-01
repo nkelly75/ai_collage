@@ -1,5 +1,6 @@
 import { projectIdError } from './projects'
 import type { Project } from './projects'
+import { clearDiagnostics, recordDiagnostic, responseDiagnostic, startRequestDiagnostic } from './diagnostics'
 
 export interface Summary {
   project_id: string
@@ -32,7 +33,10 @@ let admittedIdentity = ''
 let accessBlocked = false
 
 export function admitBrowserAccess(identity: string) {
-  if (identity !== admittedIdentity) ++accessRevision
+  if (identity !== admittedIdentity) {
+    ++accessRevision
+    if (admittedIdentity) clearDiagnostics()
+  }
   admittedIdentity = identity
   accessBlocked = false
 }
@@ -50,6 +54,7 @@ function accessFailure(status: number, code: string) {
   ++accessRevision
   admittedIdentity = ''
   accessBlocked = true
+  clearDiagnostics()
   accessEvents.dispatchEvent(new CustomEvent('lost', { detail: status }))
 }
 
@@ -115,12 +120,17 @@ export async function request(path: string, signal: AbortSignal, options: Reques
   if (signal.aborted) throw new DOMException('Request cancelled.', 'AbortError')
   let cancel: () => void = () => {}
   let timer: ReturnType<typeof setTimeout> | undefined
+  let timedOut = false
+  let responseStatus: number | undefined
+  const diagnostic = startRequestDiagnostic(path, body ? 'POST' : 'GET')
+  const diagnosticStarted = performance.now()
   const deadline = new Promise<never>((_, reject) => {
     cancel = () => {
       controller.abort()
       reject(new DOMException('Request cancelled.', 'AbortError'))
     }
     timer = setTimeout(() => {
+      timedOut = true
       controller.abort()
       reject(new ApiError('Backend request timed out.', 0, '', Boolean(body)))
     }, timeout)
@@ -143,7 +153,9 @@ export async function request(path: string, signal: AbortSignal, options: Reques
       throw new ApiError('Could not reach the backend. Check that it is running and the API address/CORS are correct.',
         0, '', Boolean(body))
     }
+    responseStatus = response.status
     checkRevision()
+    recordDiagnostic({ event: 'response_received', ...diagnostic, status: response.status, ...responseDiagnostic(response.headers) })
     let value: unknown
     if (options.binary && statuses.includes(response.status)) {
       if (response.headers.get('Content-Type')?.split(';', 1)[0].trim() !== 'image/png') {
@@ -174,7 +186,16 @@ export async function request(path: string, signal: AbortSignal, options: Reques
     return value
   }
   try {
-    return await Promise.race([work(), deadline])
+    const result = await Promise.race([work(), deadline])
+    recordDiagnostic({ event: 'request_completed', ...diagnostic, status: responseStatus,
+      duration_ms: Math.round((performance.now() - diagnosticStarted) * 10) / 10 })
+    return result
+  } catch (error) {
+    recordDiagnostic({ event: 'request_failed', ...diagnostic, status: responseStatus,
+      duration_ms: Math.round((performance.now() - diagnosticStarted) * 10) / 10,
+      error: timedOut ? 'timeout' : controller.signal.aborted || error instanceof DOMException && error.name === 'AbortError'
+        ? 'aborted' : responseStatus && !statuses.includes(responseStatus) ? 'http' : 'transport_or_payload' })
+    throw error
   } finally {
     clearTimeout(timer)
     signal.removeEventListener('abort', cancel)

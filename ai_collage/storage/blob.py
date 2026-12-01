@@ -4,7 +4,6 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
-import logging
 from pathlib import Path
 import re
 import tempfile
@@ -26,6 +25,7 @@ from ..engine.models import (
     OwnerId, validate_owner_id, validate_project_id,
 )
 from ..engine.projects import parse_json, photo_extension
+from ..diagnostics import log_exception, request_log_context
 from .contracts import (
     MAX_PREVIEW_BYTES, PhotoNotFound, ProjectExists, ProjectNotFound, RecordKind,
     StorageBusy, StorageOutcomeUnknown, StorageUnavailable,
@@ -256,11 +256,11 @@ class BlobProjectStorage:
                 while not stop.wait(LEASE_RENEW_SECONDS):
                     try:
                         session.check_write()
-                    except (StorageUnavailable, StorageOutcomeUnknown):
-                        logging.exception("Project lease renewal stopped; no further dispatch/publication.")
+                    except (StorageUnavailable, StorageOutcomeUnknown) as exc:
+                        log_exception("lease_renewal_stopped", exc)
                         return
 
-            thread = threading.Thread(target=renew, name="collage-blob-lease", daemon=True)
+            thread = threading.Thread(target=request_log_context().run, args=(renew,), name="collage-blob-lease", daemon=True)
             thread.start()
             yield session
         finally:
@@ -273,8 +273,8 @@ class BlobProjectStorage:
                 session.closed = True
             try:
                 lease.release()
-            except (AzureError, StorageUnavailable, OSError):
-                logging.exception("Could not release the owned project lease; it will expire.")
+            except (AzureError, StorageUnavailable, OSError) as exc:
+                log_exception("lease_release_failed", exc)
 
     def _upload(self, key: str, raw: bytes, content_type: str) -> str:
         try:
@@ -292,8 +292,8 @@ class BlobProjectStorage:
         for key, etag in reversed(owned):
             try:
                 self.container.delete_blob(key, etag=etag, match_condition=MatchConditions.IfNotModified)
-            except (AzureError, StorageUnavailable, OSError):
-                logging.exception("Could not clean an owned Blob candidate: %s", key)
+            except (AzureError, StorageUnavailable, OSError) as exc:
+                log_exception("blob_candidate_cleanup_failed", exc)
 
     def publish(self, project: Project, state: ConversationState, photos: Mapping[int, BinaryIO]) -> None:
         if (

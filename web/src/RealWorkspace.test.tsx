@@ -658,7 +658,7 @@ describe('bounded real observation', () => {
 
   it('times out a lost response at 160 seconds without a silent retry', async () => {
     await open()
-    vi.mocked(fetch).mockResolvedValueOnce({ status: 201, json: () => new Promise(() => {}) } as Response)
+    vi.mocked(fetch).mockResolvedValueOnce({ status: 201, headers: new Headers(), json: () => new Promise(() => {}) } as Response)
     await act(async () => { send() })
     await act(async () => { await vi.advanceTimersByTimeAsync(160_000) })
     expect(screen.getByRole('status')).toHaveTextContent('Outcome unknown')

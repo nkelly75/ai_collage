@@ -198,7 +198,7 @@ def test_metrics_write_failure_is_visible_without_masking_application_result(tmp
     monkeypatch.setattr(Path, "open", Mock(side_effect=PermissionError("injected diagnostic failure")))
     response = function_app.dispatch(request(), "collection")
     assert response.status_code == status
-    assert "timing was not recorded" in caplog.text
+    assert '"event":"metrics_write_failed"' in caplog.text
     assert request_metrics.current() is None
 
 

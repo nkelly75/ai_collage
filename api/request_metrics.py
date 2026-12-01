@@ -5,7 +5,6 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
-import logging
 import os
 from pathlib import Path
 import threading
@@ -13,6 +12,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from ai_collage.application.projects import FlowError
+from ai_collage.diagnostics import log_exception
 
 
 _write_lock = threading.Lock()
@@ -99,8 +99,8 @@ class RequestMetrics:
         try:
             with _write_lock, self.path.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(record, separators=(",", ":")) + "\n")
-        except OSError:
-            logging.exception("Request metrics write failed; this request's timing was not recorded.")
+        except OSError as exc:
+            log_exception("metrics_write_failed", exc)
 
 
 _current: ContextVar[RequestMetrics | None] = ContextVar("request_metrics", default=None)

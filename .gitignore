@@ -9,3 +9,6 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 infra/proofs/**/node_modules/
+infra/application/node_modules/
+infra/application/.artifacts/
+/photos/*.png
