@@ -221,3 +221,46 @@ than cryptic console instructions or manual DevTools header editing under time
 pressure. State expected outcomes, collect results afterward, and repeat only
 the failed slice. See the [browser results](planning/020a_results.md#latest-gate-3-browser-results-2026-11-30)
 for examples and limitations.
+
+## 8. Short-lived image links: delegated SAS and on-demand renewal
+
+The application checks access to a project, then supplies signed links allowing
+the browser to read its images directly from Blob Storage. These are **user
+delegation SAS (Shared Access Signature)** URLs, signed using the backend's
+managed identity rather than a storage account key. Each link includes an expiry
+time and lasts at most ten minutes.
+
+The UI remembers these links in page memory. Before loading an image or
+downloading a PNG, it checks the expiry, with a 30-second safety margin. If a link
+is missing or nearly expired, it calls `/api/projects/{id}/assets`. That endpoint
+checks the user's access again and returns fresh links, **not image contents**.
+Simultaneous requests share one renewal call; the browser then fetches only the
+images it needs.
+
+There is no background renewal timer. Already displayed images remain visible
+after their links expire. This explains why downloading after a long idle period
+produces an `/assets` request followed by one PNG request.
+
+### Protection versus concealment
+
+Storage remains private. Each signed link permits only HTTPS, read-only access
+to one specific image, not listing, uploading or deleting. However, **anyone
+holding that link can read the image until it expires**, including after logout.
+
+These links also reveal infrastructure details, such as the storage account and
+object path. They cannot be hidden from someone inspecting their own browser's
+requests.
+
+A proxy or Front Door arrangement can conceal the storage origin, but adds
+configuration, cost and authorization/cache decisions. It does not automatically
+solve private access or prevent copying downloaded images. Those alternatives
+are beyond this project's scope, not silver bullets.
+
+Further reading (Microsoft Learn):
+
+- [Shared access signatures overview](https://learn.microsoft.com/en-us/azure/storage/common/storage-sas-overview):
+  limited permissions, expiry and safe handling.
+- [Front Door origin authentication with managed identities](https://learn.microsoft.com/en-us/azure/frontdoor/origin-authentication-with-managed-identities):
+  an alternative to browser-visible Storage SAS, with prerequisites and limitations.
+- [Front Door caching](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-caching):
+  cache behaviour and query-string handling to consider for private images.

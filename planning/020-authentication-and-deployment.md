@@ -1,6 +1,14 @@
 # 020: Authentication and deployment
 
-**Status:** [020a](020a-hosting-and-authentication-proof.md) gates 1, 2 and 3 are
+**Status: Complete and closed with user acceptance on 2026-12-02.**
+All numbered subphases, 020a through 020e, are closed. The private hosted
+application, main/guest workflows and direct Blob image delivery are accepted
+within their recorded learning scope; see the
+[parent closeout](#parent-closeout-2026-12-02). Pilot onboarding and operator
+inspection remain optional, separately scoped follow-ups, not unfinished
+subphases or authorization for new work.
+
+[020a](020a-hosting-and-authentication-proof.md) gates 1, 2 and 3 are
 user-accepted as a successful bounded proof with limitations. The
 [gate 2 closeout](020a_results.md#gate-2-closeout-user-accepted-learning-result)
 records what was demonstrated and the user's acceptance of unperformed checks,
@@ -21,8 +29,9 @@ completed through 020b and [020c](020c-real-application-deployment.md).
 020c is user-accepted and closed with limitations at HTTP concurrency 16/one
 instance; models were disabled at closeout. [020d](020d-hosted-model-enablement.md)
 is complete and closed with explicit user acceptance on 2026-12-02 following
-main/guest hosted testing; live mode remains enabled. The parent phase is not
-complete; broader pilot work remains separate.
+main/guest hosted testing; live mode remains enabled.
+[020e](020e_results.md) subsequently completed direct Blob delivery and
+user-led renewal/guest-browser checks. Broader pilot work remains separate.
 Session handling is **user-accepted as good enough for now** following natural
 expiry and easy sign-in again on 2026-12-02; see the
 [observation](020d_results.md#natural-session-expiry-and-sign-in-user-observation-2026-12-02).
@@ -105,27 +114,28 @@ authorized by recording this strategy.
 | Stage | Intended outcome | Current gate/status |
 |---|---|---|
 | Design and proof planning | Maintain the living design; select exact hosting/proof scope and spending boundaries. | Initial proof planning completed through 020a; subsequent briefs retain separate scope and approval. |
-| [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | All three gates user-accepted as a successful bounded proof with documented limitations; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof). Retention follow-up remains open; no two-worker experiments. |
-| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Adapt the real API/UI for verified request identities, admission, owner-scoped storage, session UX, CSRF protection and hosted bypass rejection. Preserve explicit local/offline development. | Original scope complete and user-accepted; subsequent authorized guest-array/logging afterthoughts prepared offline for review; [results](020b_results.md). Session lifetime/removal enforcement and hosted acceptance remain 020c. |
+| [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | Complete and closed with documented limitations; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof). Cloud/Entra retirement and proof-source removal are complete; no two-worker experiments. |
+| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Adapt the real API/UI for verified request identities, admission, owner-scoped storage, session UX, CSRF protection and hosted bypass rejection. Preserve explicit local/offline development. | Complete and closed; [results](020b_results.md). Subsequent deployed configuration and hosted workflow acceptance are recorded in 020c/020d, without changing the original closeout evidence. |
 | [020c: Real application deployment](020c-real-application-deployment.md) | Create `ai-collage-prod` using Bicep, thin PowerShell wrappers and committed non-secret configuration; configure the permanent Entra registration, managed identities, storage, gateway and publishing. | Complete and closed with explicit user acceptance and limitations; concurrency 16/one instance applied and read back, models disabled. [Results](020c_results.md) record accepted image delays/503s and uncompleted hosted/session/access checks without claiming passes; [operator guide](../infra/application/README.md). |
-| [020d: Hosted model enablement and user-led acceptance](020d-hosted-model-enablement.md) | Persistently enable the existing main/guest hosted collage workflow; user tests generation, refinement, history, downloads and reopen. | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. [Results](020d_results.md); live mode remains enabled, zero agent inference calls. Emma/pilot onboarding and parent-020 closeout remain separately scoped work. |
-| [020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) | Reliability-first direct delivery of project photos, thumbnails, previews and PNG downloads using ten-minute, read-only user-delegation SAS URLs with automatic renewal. | Draft for review; scope/lifetime trade-offs agreed, implementation and hosted execution not yet approved. New branch preferred; focused offline checks then user-led main/guest acceptance, without an automated browser/benchmark campaign. Zero agent inference; general tuning and clean redeployment remain outside this phase. |
+| [020d: Hosted model enablement and user-led acceptance](020d-hosted-model-enablement.md) | Persistently enable the existing main/guest hosted collage workflow; user tests generation, refinement, history, downloads and reopen. | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. [Results](020d_results.md); live mode remains enabled, zero agent inference calls. Emma/pilot onboarding remains separate. |
+| [020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) | Reliability-first direct delivery of project photos, thumbnails, previews and PNG downloads using ten-minute, read-only user-delegation SAS URLs with automatic renewal. | Complete and closed with user acceptance on 2026-12-02. [Results](020e_results.md) record delivery, conversation/download behavior, idle-expiry renewal and positive guest feedback in Brave. Zero agent inference; no browser/benchmark campaign or general tuning. |
 
 A successful isolated proof is not acceptance of the full application and does
 not authorize the next stage. Record unresolved findings; change the hosting or
 authentication approach, narrow scope or stop if the arrangement is unsuitable.
 Retain the scoped browser/Python diagnostics from 020c through 020d. Later
 hiding/disabling, especially visible UI extras, must be reversible and
-configuration-driven rather than removing the diagnostic capability; those
-controls remain future work, not part of the current deployment preparation.
+configuration-driven rather than removing the diagnostic capability. The
+separately accepted [UI cleanup](020_ui_cleanup_results.md) made those controls
+URL-opt-in while retaining collection/export behavior.
 The user committed the 020b planning work and switched to `nkelly/web-deploy`
 before authorizing implementation. This tracker does not authorize Git changes.
-Proof-resource housekeeping is tracked separately by the user.
+Proof-resource housekeeping is complete as recorded above.
 
 ## Deferred operator data inspection
 
-Candidate 020e operational follow-up for supporting initial testers such as
-Emma; not a prerequisite for 020d acceptance. Application users must remain
+Deferred operational follow-up for supporting initial testers such as Emma;
+not part of completed 020e or a prerequisite for parent-020 closure. Application users must remain
 isolated, while an explicitly authorized operator may inspect saved data
 alongside logs to diagnose a reported problem.
 
@@ -213,3 +223,29 @@ including user-accepted hosting, direct authentication and composed gateway
 behaviour, not an application-integration result. Parent completion requires
 explicitly agreed outcomes and closeout; maintaining a design document or
 proving login alone does not establish authenticated deployment readiness.
+
+## Parent closeout, 2026-12-02
+
+The user requested tracker closeout after the successful 020e main/guest
+workflow and idle-renewal observations, subject to no remaining required checks
+or subphases. All numbered stages 020a-020e are complete; no further acceptance
+campaign is required for this bounded phase.
+
+The resulting application has private authenticated hosting, explicit admission,
+owner-scoped persistence, enabled main/guest model workflows and short-lived,
+direct Blob image/download delivery. Original photos and archived data remain
+preserved. The isolated proof's Azure/Entra resources and source tooling are retired.
+Granular evidence and limitations stay in the linked stage results.
+
+Historical unperformed cross-account negative, timed session-boundary and
+guest-removal checks remain unperformed, not retroactive passes. Natural session
+expiry/sign-in and current main/guest usability are user-accepted; closure does
+not certify general reliability, resolve every historical 503 or close the
+blueprint's broader product phases.
+
+Emma/pilot onboarding, read-only operator inspection, optional fresh-resource
+redeployment, additional performance work and the possible SAS/Front Door lesson
+are deferred follow-ups, not open 020 subphases. Each needs its own appropriate
+scope/approval. Production remains deployed with live mode enabled and existing
+capacity/session/admission safeguards. This documentation closeout authorizes
+no Git writes, cloud operations, data inspection/deletion or model calls.

@@ -5,7 +5,7 @@ import App from './App'
 import { admitBrowserAccess, clearBrowserAccess } from './api'
 import { SessionBoundary, SessionSignOut } from './Session'
 import { useUnfinishedWork } from './sessionContext'
-import { conversation, json, operation, requestId, transcript } from './test/conversation'
+import { blobOrigin, conversation, json, operation, requestId, transcript } from './test/conversation'
 
 const identity = 'u-' + 'a'.repeat(64)
 const detail = {
@@ -20,6 +20,8 @@ function Unfinished({ value }: { value: boolean }) {
 
 beforeEach(() => {
   vi.stubEnv('VITE_APP_MODE', 'Hosted')
+  vi.stubEnv('VITE_BLOB_ORIGIN', blobOrigin)
+  clearBrowserAccess()
   admitBrowserAccess(identity)
   history.replaceState(null, '', '/')
   let number = 0

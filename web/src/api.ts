@@ -1,6 +1,7 @@
 import { projectIdError } from './projects'
 import type { Project } from './projects'
-import { clearDiagnostics, recordDiagnostic, responseDiagnostic, startRequestDiagnostic } from './diagnostics'
+import { clearAssetDiagnostics, clearDiagnostics, recordDiagnostic, registerAssetDiagnostic,
+  responseDiagnostic, startRequestDiagnostic } from './diagnostics'
 
 export interface Summary {
   project_id: string
@@ -35,6 +36,7 @@ let accessBlocked = false
 export function admitBrowserAccess(identity: string) {
   if (identity !== admittedIdentity) {
     ++accessRevision
+    clearAssetState()
     if (admittedIdentity) clearDiagnostics()
   }
   admittedIdentity = identity
@@ -52,6 +54,7 @@ export function sessionIdentity(value: unknown): string {
 function accessFailure(status: number, code: string) {
   if (!isHosted() || !(status === 401 || status === 403 && (!code || code === 'access_restricted'))) return
   ++accessRevision
+  clearAssetState()
   admittedIdentity = ''
   accessBlocked = true
   clearDiagnostics()
@@ -97,6 +100,140 @@ function canvas(value: unknown): value is Summary['canvas'] {
 
 function validId(value: unknown): value is string {
   return typeof value === 'string' && !projectIdError(value)
+}
+
+export interface ImageAsset {
+  identity: string
+  url: string
+  expires_at: string
+}
+
+const imageAssets = new Map<string, ImageAsset>()
+let imageProject = ''
+let renewal: { project: string; controller: AbortController; work: Promise<void> } | null = null
+const expiryMargin = 30_000
+
+function clearAssetState() {
+  renewal?.controller.abort()
+  renewal = null
+  imageAssets.clear()
+  imageProject = ''
+  clearAssetDiagnostics()
+}
+
+export function cancelImageRenewal(projectId: string) {
+  if (renewal?.project === projectId) {
+    renewal.controller.abort()
+    renewal = null
+  }
+}
+
+export function acceptImageAssets(projectId: string, value: unknown) {
+  if (!isHosted()) return
+  if (!validId(projectId) || !record(value)) throw new ApiError('Unexpected image access response.')
+  const parsed = new Map<string, ImageAsset>()
+  for (const [key, item] of Object.entries(value)) {
+    if (!/^(photo:[1-6]|(?:preview|thumbnail):P[0-9]{3,})$/.test(key) ||
+      !record(item) || Object.keys(item).length !== 3 ||
+      typeof item.identity !== 'string' || !/^[a-f0-9]{64}$/.test(item.identity) ||
+      typeof item.url !== 'string' || typeof item.expires_at !== 'string' ||
+      !Number.isFinite(Date.parse(item.expires_at))) throw new ApiError('Unexpected image access response.')
+    let url: URL
+    try { url = new URL(item.url) }
+    catch { throw new ApiError('Unexpected image access URL.') }
+    if (url.protocol !== 'https:' || url.origin !== import.meta.env.VITE_BLOB_ORIGIN ||
+      url.username || url.password || url.hash || url.searchParams.get('sp') !== 'r' ||
+      url.searchParams.get('sr') !== 'b' || url.searchParams.get('spr') !== 'https') {
+      throw new ApiError('Unexpected image access URL.')
+    }
+    parsed.set(key, { identity: item.identity, url: item.url, expires_at: item.expires_at })
+  }
+  if (imageProject !== projectId) { clearAssetState(); imageProject = projectId }
+  for (const [key, item] of parsed) {
+    const previous = imageAssets.get(key)
+    if (!previous || previous.identity !== item.identity || imageAssetExpired(previous)) imageAssets.set(key, item)
+    registerAssetDiagnostic(item.url, key)
+  }
+}
+
+export function cachedImageAsset(projectId: string, key: string) {
+  return imageProject === projectId ? imageAssets.get(key) : undefined
+}
+
+export function imageAssetExpired(asset: ImageAsset) {
+  return Date.parse(asset.expires_at) <= Date.now() + expiryMargin
+}
+
+function waitForAsset(work: Promise<void>, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(new DOMException('Image request cancelled.', 'AbortError'))
+    if (signal.aborted) { cancel(); return }
+    signal.addEventListener('abort', cancel, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel))
+  })
+}
+
+export async function resolveImageAsset(projectId: string, key: string, signal: AbortSignal): Promise<ImageAsset> {
+  if (signal.aborted || accessBlocked) throw new DOMException('Image request cancelled.', 'AbortError')
+  if (imageProject !== projectId) { clearAssetState(); imageProject = projectId }
+  const asset = cachedImageAsset(projectId, key)
+  if (asset && !imageAssetExpired(asset)) return asset
+  if (!renewal || renewal.project !== projectId || renewal.controller.signal.aborted) {
+    cancelImageRenewal(renewal?.project ?? '')
+    const controller = new AbortController()
+    const revision = accessRevision
+    const work = (async () => {
+      const value = await request(`api/projects/${projectId}/assets`, controller.signal)
+      if (revision !== accessRevision || controller.signal.aborted) throw new DOMException('Session changed.', 'AbortError')
+      if (!record(value) || Object.keys(value).length !== 2 || value.project_id !== projectId) {
+        throw new ApiError('Unexpected image access response.')
+      }
+      acceptImageAssets(projectId, value.assets)
+    })()
+    const pending = { project: projectId, controller, work }
+    renewal = pending
+    const finished = () => { if (renewal === pending) renewal = null }
+    void work.then(finished, finished)
+  }
+  await waitForAsset(renewal.work, signal)
+  if (signal.aborted) throw new DOMException('Image request cancelled.', 'AbortError')
+  const fresh = cachedImageAsset(projectId, key)
+  if (!fresh || imageAssetExpired(fresh)) throw new ApiError('Saved image access is unavailable.')
+  return fresh
+}
+
+export async function fetchImagePng(projectId: string, key: string, signal: AbortSignal): Promise<Blob> {
+  const revision = accessRevision
+  const asset = await resolveImageAsset(projectId, key, signal)
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const timer = setTimeout(cancel, 20_000)
+  signal.addEventListener('abort', cancel, { once: true })
+  accessEvents.addEventListener('lost', cancel)
+  const fetchPng = async (target: ImageAsset) => fetch(target.url, {
+    signal: controller.signal, credentials: 'omit', mode: 'cors', cache: 'no-store',
+    redirect: 'error', referrerPolicy: 'no-referrer',
+  })
+  try {
+    if (signal.aborted) throw new DOMException('Download cancelled.', 'AbortError')
+    let response = await fetchPng(asset)
+    if (response.status === 403 && imageAssetExpired(asset)) {
+      response = await fetchPng(await resolveImageAsset(projectId, key, signal))
+    }
+    if (!response.ok || response.headers.get('Content-Type')?.split(';', 1)[0].trim() !== 'image/png') {
+      throw new ApiError('Stored PNG could not be downloaded.', response.status)
+    }
+    const blob = await response.blob()
+    if (revision !== accessRevision || signal.aborted) throw new DOMException('Session changed.', 'AbortError')
+    return blob
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError('Stored PNG could not be downloaded. Check image access and try again.')
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
+    accessEvents.removeEventListener('lost', cancel)
+  }
 }
 
 interface RequestOptions {
@@ -202,32 +339,25 @@ export async function request(path: string, signal: AbortSignal, options: Reques
   }
 }
 
-let imageSessionCheck: Promise<void> | null = null
-export function checkImageSession() {
-  if (!isHosted() || imageSessionCheck) return
-  imageSessionCheck = request('api/session', new AbortController().signal).then((value) => {
-    if (sessionIdentity(value) !== admittedIdentity) accessFailure(401, '')
-  }).catch((error: unknown) => {
-    if (!(error instanceof ApiError && [401, 403].includes(error.status)) &&
-        !(error instanceof DOMException && error.name === 'AbortError')) {
-      console.warn('Could not confirm the session after image delivery failed.')
-    }
-  }).finally(() => { imageSessionCheck = null })
-}
-
 function project(value: unknown): Project {
   if (!record(value) || !validId(value.project_id) || !canvas(value.canvas) ||
       !Array.isArray(value.photos) || value.photos.length < 2 || value.photos.length > 6) {
     throw new ApiError('Unexpected saved-project response.', 0, '', true)
   }
   const id = value.project_id
+  acceptImageAssets(id, value.assets)
   const photos = value.photos.map((photo: unknown, index: number) => {
     if (!record(photo) || photo.photo_id !== index + 1 ||
         !integer(photo.width, 1, 40_000_000) || !integer(photo.height, 1, 40_000_000) ||
         photo.width * photo.height > 40_000_000) {
       throw new ApiError('Unexpected saved-photo response.', 0, '', true)
     }
-    return { number: index + 1, src: assetUrl(`api/projects/${id}/photos/${index + 1}`) }
+    const key = `photo:${index + 1}`
+    const asset = cachedImageAsset(id, key)
+    if (isHosted() && !asset) throw new ApiError('Saved photo access is unavailable.')
+    return { number: index + 1,
+      src: isHosted() ? asset!.url : assetUrl(`api/projects/${id}/photos/${index + 1}`),
+      ...(isHosted() ? { asset: { projectId: id, key } } : {}) }
   })
   return { id, canvas: value.canvas, photos }
 }

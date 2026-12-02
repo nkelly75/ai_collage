@@ -109,7 +109,7 @@ def test_valid_but_unadmitted_identity_is_403(hosted, value):
     function_app.projects, function_app.project, function_app.photo, function_app.conversation,
     function_app.conversation_requests, function_app.conversation_operation, function_app.conversation_generate,
     function_app.conversation_selections, function_app.conversation_selection,
-    function_app.proposal_preview, function_app.proposal_thumbnail,
+    function_app.proposal_preview, function_app.proposal_thumbnail, function_app.project_assets,
 ])
 def test_every_private_route_rejects_before_storage(hosted, monkeypatch, endpoint):
     factory = Mock(side_effect=AssertionError("Rejected identity reached storage"))

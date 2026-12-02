@@ -10,6 +10,15 @@ export const savedProject: Project = {
     { number: 2, src: 'http://127.0.0.1:7071/api/projects/trip/photos/2' }],
 }
 
+export const blobOrigin = 'https://collageprod.blob.core.windows.net'
+export function imageAssets(keys = ['photo:1', 'photo:2', 'preview:P001', 'thumbnail:P001', 'preview:P002', 'thumbnail:P002'],
+  expires = Date.now() + 600_000) {
+  return Object.fromEntries(keys.map(key => [key, {
+    identity: 'c'.repeat(64), expires_at: new Date(expires).toISOString(),
+    url: `${blobOrigin}/collage/private/${key}?sp=r&sr=b&spr=https&sig=synthetic-${expires}`,
+  }]))
+}
+
 export function operation(patch: Partial<OperationView> = {}): OperationView {
   return {
     request_id: requestId, status: 'prepared', summary: 'Create a fresh layout using photos 1 and 2.',
@@ -43,5 +52,9 @@ export function transcript(text = 'Created the layout.', proposalId: string | nu
 }
 
 export function json(value: unknown, status = 200) {
+  if (import.meta.env.VITE_APP_MODE === 'Hosted' && value && typeof value === 'object' &&
+    'project_id' in value && ('photos' in value || 'proposals' in value)) {
+    value = { ...value, assets: imageAssets() }
+  }
   return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
 }

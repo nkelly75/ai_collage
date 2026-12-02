@@ -1,5 +1,5 @@
 type Route = 'session' | 'collection' | 'detail' | 'photo' | 'conversation'
-  | 'requests' | 'operation' | 'generate' | 'selections' | 'selection' | 'preview' | 'thumbnail'
+  | 'requests' | 'operation' | 'generate' | 'selections' | 'selection' | 'preview' | 'thumbnail' | 'assets'
 
 interface DiagnosticFields {
   event: 'diagnostics_started' | 'navigation' | 'access_cleared' | 'page_loaded' | 'visibility'
@@ -38,7 +38,17 @@ let sequence = 0
 let requestSequence = 0
 let dropped = 0
 let installed = false
+const directAssets = new Map<string, { route: 'photo' | 'preview' | 'thumbnail'; photo?: number }>()
 const round = (value: number) => Math.round(value * 10) / 10
+
+export function registerAssetDiagnostic(url: string, key: string) {
+  const [kind, number] = key.split(':')
+  if (kind !== 'photo' && kind !== 'preview' && kind !== 'thumbnail') return
+  directAssets.set(url, { route: kind, ...(kind === 'photo' ? { photo: Number(number) } : {}) })
+  if (directAssets.size > 1024) directAssets.delete(directAssets.keys().next().value!)
+}
+
+export function clearAssetDiagnostics() { directAssets.clear() }
 
 export function recordDiagnostic(fields: DiagnosticFields) {
   rows.push({ ...fields, sequence: ++sequence, at_ms: round(performance.now()) })
@@ -58,12 +68,15 @@ export function diagnosticView(path: string) {
 }
 
 function resourceRoute(value: string): { route: Route; photo?: number } | null {
+  const direct = directAssets.get(value)
+  if (direct) return direct
   const url = new URL(value, location.origin + '/')
   if (url.origin !== location.origin && !(url.protocol === 'http:' && url.hostname === '127.0.0.1')) return null
   const path = url.pathname
   if (path === '/api/session') return { route: 'session' }
   if (path === '/api/projects') return { route: 'collection' }
   if (/^\/api\/projects\/[^/]+$/.test(path)) return { route: 'detail' }
+  if (/^\/api\/projects\/[^/]+\/assets$/.test(path)) return { route: 'assets' }
   const photo = path.match(/^\/api\/projects\/[^/]+\/photos\/([1-6])$/)
   if (photo) return { route: 'photo', photo: Number(photo[1]) }
   const conversation = path.match(/^\/api\/projects\/[^/]+\/conversation(?:\/(requests|selections)(?:\/[^/]+(\/generate)?)?)?$/)

@@ -16,8 +16,9 @@ if (-not $Cloud) {
     $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
     $before = @{}
     try {
-        foreach ($key in @('VITE_APP_MODE','VITE_API_BASE_URL')) { $before[$key] = [Environment]::GetEnvironmentVariable($key,'Process') }
+        foreach ($key in @('VITE_APP_MODE','VITE_API_BASE_URL','VITE_BLOB_ORIGIN')) { $before[$key] = [Environment]::GetEnvironmentVariable($key,'Process') }
         $env:VITE_APP_MODE = 'Hosted'
+        $env:VITE_BLOB_ORIGIN = "https://$($config.dataStorageName).blob.core.windows.net"
         Remove-Item Env:VITE_API_BASE_URL -ErrorAction SilentlyContinue
         $null = Invoke-AppTool 'npm.exe' @('run','build','--','--outDir',(Join-Path $package 'static')) (Join-Path $root 'web')
     } finally {
@@ -71,7 +72,7 @@ if ($Target -in @('Both','Web')) {
         }
         globalHeaders = @{
             'Cache-Control'='no-store'; 'X-Content-Type-Options'='nosniff'
-            'Content-Security-Policy'="default-src 'self'; img-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            'Content-Security-Policy'="default-src 'self'; img-src 'self' blob: data: https://$($config.dataStorageName).blob.core.windows.net; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://$($config.dataStorageName).blob.core.windows.net; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         }
     }
     $staticConfig | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $static 'staticwebapp.config.json') -Encoding utf8NoBOM

@@ -4,6 +4,7 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import datetime
 from pathlib import Path
 import re
 import tempfile
@@ -31,7 +32,8 @@ from .contracts import (
     StorageBusy, StorageOutcomeUnknown, StorageUnavailable,
 )
 from .local import record_parts
-from .assets import read_image, read_preview, validate_preview, validate_thumbnail
+from .assets import committed_proposal, read_image, read_preview, validate_preview, validate_thumbnail
+from .blob_delivery import BlobAssetSigner
 
 
 LEASE_SECONDS = 60
@@ -102,6 +104,7 @@ class BlobProjectStorage:
         self.container = container
         self.owner_id = validate_owner_id(owner_id)
         self.prefix = f"{namespace}/users/{self.owner_id}/"
+        self.asset_signer: BlobAssetSigner | None = None
         self._read_sessions: ContextVar[dict[str, "BlobConversationStorage"] | None] = ContextVar(
             "blob_read_sessions", default=None,
         )
@@ -225,6 +228,28 @@ class BlobProjectStorage:
 
     def photo(self, project: Project, photo_id: int) -> tuple[bytes, str]:
         return self.conversation(project.project_id).photo(project, photo_id)
+
+    def asset_urls(self, project_id: str, proposal_ids: list[str], *, photos: bool, expires: datetime) -> dict:
+        if self.asset_signer is None:
+            raise StorageUnavailable("Image access signing is not configured.")
+        session = self.conversation(project_id)
+        assets = {}
+        if photos:
+            for photo in session.project().photos:
+                reference = session.head.photos[photo.asset_id]
+                assets[f"photo:{photo.photo_id}"] = (
+                    self.object_key(project_id, reference, "photos", photo.asset_id), reference.sha256,
+                    "image/jpeg" if photo_extension(photo) == ".jpg" else "image/png",
+                )
+        for proposal_id in proposal_ids:
+            committed_proposal(session, proposal_id)
+            for kind, references in (("preview", session.head.previews), ("thumbnail", session.head.thumbnails)):
+                reference = references[proposal_id]
+                assets[f"{kind}:{proposal_id}"] = (
+                    self.object_key(project_id, reference, "conversation", "proposals", proposal_id, f"{kind}.png"),
+                    reference.sha256, "image/png",
+                )
+        return self.asset_signer.sign(self.container.container_name, assets, expires)
 
     def busy(self, project_id: str) -> bool:
         properties = self._properties(self.completion_key(project_id), published=True)

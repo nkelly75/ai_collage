@@ -1,6 +1,7 @@
 export interface Photo {
   number: number
   src: string
+  asset?: { projectId: string; key: string }
 }
 
 export interface Project {

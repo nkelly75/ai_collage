@@ -3,9 +3,10 @@
 ## Status and scope
 
 Approved by the user after 020d closeout. Implemented and verified offline on
-2026-12-02, then published to production SWA. Authenticated hosted smoke and visual
-acceptance remain user-led. This does not reopen 020d or start 020e performance
-work.
+2026-12-02, then published to production SWA. The user subsequently responded
+**"Looks great"**, accepting the deployed cleanup before requesting a documentation
+deduplication. Complete and closed; this did not reopen 020d or authorize 020e
+performance work.
 
 ## Changes
 
@@ -66,10 +67,11 @@ Publication and static identity evidence are in session artifacts
 `ui-cleanup-publish.txt` and `ui-cleanup-static-verification.json`.
 No automated sign-in or application/model request was made to production.
 
-The user should refresh a saved hosted project to confirm the compact header,
-visible Send/help/photo captions and internal chat scrolling in their browser.
-Diagnostic smoke follows the web diagnostics guide linked above. This remaining
-user smoke is not claimed as completed by offline measurements or static GETs.
+The original handoff requested a saved-project refresh to inspect the header,
+controls/captions and scrolling. The user's subsequent positive feedback records
+hosted visual acceptance, rather than inferring it from offline/static checks.
+No separate manual pass of every diagnostic control was reported; that is not
+claimed as completed.
 
 Zero model calls or Functions publications; no auth/consent/session/capacity
 changes, storage/data mutations, SAS, load campaign or Git writes were made.

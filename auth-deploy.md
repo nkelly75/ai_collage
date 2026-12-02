@@ -1,7 +1,14 @@
 # Authentication and deployment design
 
-**Status:** Initial design direction recorded on 2026-11-29. This document
-describes proposed deployment behavior, not an implemented or verified service.
+**Status:** The bounded authentication/deployment phase is complete and
+user-accepted through 020a-020e on 2026-12-02; see the
+[parent closeout](planning/020-authentication-and-deployment.md#parent-closeout-2026-12-02).
+The application is deployed with main/guest hosted workflows and direct Blob
+image delivery. This document retains the original design rationale and
+pre-deployment verification/handoff snapshots; statements below about pending
+deployment describe those earlier checkpoints, not current operational status.
+Use [architecture.md](architecture.md), the [API guide](api/README.md) and
+[operator guide](infra/application/README.md) for implemented behavior.
 The isolated proof's hosting, direct-host authentication and gateway gates are
 user-accepted as a successful bounded proof with limitations; the
 [gate 2 closeout](planning/020a_results.md#gate-2-closeout-user-accepted-learning-result)
@@ -20,24 +27,23 @@ The proof's cloud resources and source tooling have since been
 results remain preserved. Historical design/handoff statements below are not
 current deployment status; see [architecture.md](architecture.md) and the
 [planning index](planning/README.md) for implemented behavior and phase outcomes.
-Real application admission/ownership and session UX are implemented and checked
-offline in [020b](planning/020b_results.md), now closed with the user's successful
-model-free local smoke check and explicit acceptance. Application Azure ingress,
-permissions and session-policy enforcement remain unverified until 020c.
-The authorized [020c offline package](planning/020c_results.md) is prepared for
-review; [application tooling](infra/application/README.md) is not deployed.
-Authoring approval alone is not approval to provision
-resources, change Entra configuration or execute live tests.
+Real application admission/ownership and session UX were completed in
+[020b](planning/020b_results.md), followed by accepted
+[deployment](planning/020c_results.md),
+[model-enabled workflows](planning/020d_results.md) and
+[direct image delivery/renewal](planning/020e_results.md).
+Historical unperformed checks remain unperformed. Phase closure is not approval
+for pilot onboarding, operator data inspection, new cloud changes or live tests.
 
 This is the living design companion to [architecture.md](architecture.md),
 which describes implemented behavior. It answers what we are designing and why,
 not what work is approved or how a trial is executed. The
 [020 parent tracker](planning/020-authentication-and-deployment.md) holds scope,
 stages, test sequencing and approval gates; granular briefs define execution,
-and future results records hold evidence and accounting.
+and their results records hold evidence and accounting.
 The [planning index](planning/README.md) summarizes status.
 
-## Goal and current baseline
+## Original goal and pre-deployment baseline
 
 Deploy the existing React/Vite UI and Python Functions backend as a private,
 explicitly permitted-user collage application. Preserve original photos,
@@ -52,7 +58,7 @@ storage and designated managed-identity service credentials; see the implemented
 [configuration contract](api/README.md#local-and-hosted-authentication).
 Offline checks do not establish trusted hosted ingress or service permissions.
 
-## Decisions and verification status
+## Original decisions and pre-deployment verification snapshot
 
 | Area | Direction | Verification status |
 |---|---|---|

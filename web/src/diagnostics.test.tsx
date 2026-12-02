@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DiagnosticsPanel } from './DiagnosticsPanel'
-import { clearDiagnostics, diagnosticsSnapshot, installDiagnostics, recordDiagnostic, responseDiagnostic } from './diagnostics'
+import { clearAssetDiagnostics, clearDiagnostics, diagnosticsSnapshot, installDiagnostics,
+  recordDiagnostic, registerAssetDiagnostic, responseDiagnostic } from './diagnostics'
 
 beforeEach(() => {
   clearDiagnostics()
@@ -52,6 +53,7 @@ it('observes native image and resource failures without changing URLs or making 
   }
   vi.stubGlobal('PerformanceObserver', Observer)
   installDiagnostics()
+  const deliverResource = resourceCallback
   expect(observe).toHaveBeenCalledWith({ type: 'resource', buffered: true })
   const photo = document.createElement('img')
   const src = location.origin + '/api/projects/private-project/photos/2?session_identity=private-account'
@@ -65,7 +67,7 @@ it('observes native image and resource failures without changing URLs or making 
     responseStart: 60_895, responseEnd: 60_900, responseStatus: 503, transferSize: 327,
     initiatorType: 'img', nextHopProtocol: 'h2',
   } as PerformanceResourceTiming
-  resourceCallback({
+  deliverResource({
     getEntries: () => [timing], getEntriesByName: () => [timing], getEntriesByType: () => [timing],
   }, new Observer(() => {}))
   const rows = diagnosticsSnapshot().events
@@ -77,8 +79,21 @@ it('observes native image and resource failures without changing URLs or making 
   ]))
   expect(photo.src).toBe(src)
   expect(photo.crossOrigin).toBe('anonymous')
+  const signed = 'https://private.blob.core.windows.net/collage/private-owner/private-project.png?sig=private-secret'
+  registerAssetDiagnostic(signed, 'thumbnail:P001')
+  photo.src = signed
+  photo.dispatchEvent(new Event('error'))
+  const direct = { ...timing, name: signed, responseStatus: 403 } as PerformanceResourceTiming
+  deliverResource({
+    getEntries: () => [direct], getEntriesByName: () => [direct], getEntriesByType: () => [direct],
+  }, new Observer(() => {}))
+  expect(diagnosticsSnapshot().events).toEqual(expect.arrayContaining([
+    expect.objectContaining({ event: 'image_error', route: 'thumbnail' }),
+    expect.objectContaining({ event: 'resource_completed', route: 'thumbnail', status: 403 }),
+  ]))
   expect(JSON.stringify(diagnosticsSnapshot())).not.toContain('private')
   expect(fetch).not.toHaveBeenCalled()
+  clearAssetDiagnostics()
   photo.remove()
 })
 

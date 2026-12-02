@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 import json
 
 import azure.functions as func
@@ -18,6 +19,18 @@ from ai_collage.diagnostics import configure_api_logging, log_failure, log_reque
 MAX_BODY_BYTES = 160 * 1024 * 1024
 configure_api_logging()
 app = func.FunctionApp()
+
+def image_assets(access, flow, result: dict, expires: datetime, *, photos: bool = False) -> dict:
+    if access.settings.mode == "Hosted":
+        from ai_collage.storage.blob import BlobProjectStorage
+
+        if not isinstance(flow.storage, BlobProjectStorage):
+            raise FlowError("configuration_error", "Hosted image storage is invalid.", 500)
+        result["assets"] = flow.storage.asset_urls(
+            result["project_id"], [item["proposal_id"] for item in result.get("proposals", [])],
+            photos=photos, expires=expires,
+        )
+    return result
 
 
 def json_response(value: dict, status: int = 200, **headers: str) -> func.HttpResponse:
@@ -72,12 +85,14 @@ def _dispatch_project(req: func.HttpRequest, operation: str) -> func.HttpRespons
     try:
         with log_stage("authorize"):
             access = authorize(req)
+        expires = datetime.now(timezone.utc) + timedelta(minutes=10)
         with log_stage("project_scope"), project_flow(access) as flow:
             if operation == "collection":
                 if req.method == "POST":
                     with log_stage("create_project"):
                         result = create_project(req, flow)
-                    return json_response(result, 201, Location=f"/api/projects/{result['project_id']}")
+                    return json_response(image_assets(access, flow, result, expires, photos=True),
+                                         201, Location=f"/api/projects/{result['project_id']}")
                 with log_stage("list_projects"):
                     result = flow.list()
                 return json_response({"projects": result})
@@ -85,7 +100,9 @@ def _dispatch_project(req: func.HttpRequest, operation: str) -> func.HttpRespons
             if operation == "detail":
                 with log_stage("read_project"):
                     result = flow.detail(project_id)
-                return json_response(result)
+                return json_response(image_assets(access, flow, result, expires, photos=True))
+            if access.settings.mode == "Hosted":
+                raise FlowError("not_found", "Use authorized image URLs from project metadata.", 404)
             number = req.route_params["photo_id"]
             if not number.isascii() or not number.isdecimal() or len(number) > 2:
                 raise FlowError("not_found", "Photo not found.", 404)
@@ -135,11 +152,17 @@ def _dispatch_conversation(req: func.HttpRequest, operation: str) -> func.HttpRe
     try:
         with log_stage("authorize"):
             access = authorize(req)
+        expires = datetime.now(timezone.utc) + timedelta(minutes=10)
         with log_stage("conversation_scope"), conversation_flow(access) as flow:
             project_id = req.route_params["project_id"]
-            if operation == "conversation":
+            if operation in {"conversation", "assets"}:
                 with log_stage("read_conversation"):
                     result = flow.detail(project_id)
+                result = image_assets(access, flow, result, expires, photos=operation == "assets")
+                if operation == "assets":
+                    if access.settings.mode != "Hosted":
+                        raise FlowError("not_found", "Direct image access is Hosted only.", 404)
+                    result = {"project_id": project_id, "assets": result["assets"]}
                 return json_response(result)
             if operation == "requests":
                 submission = Submission.model_validate(json_body(req))
@@ -156,6 +179,8 @@ def _dispatch_conversation(req: func.HttpRequest, operation: str) -> func.HttpRe
                 return json_response(result, 201 if created else 200)
             if operation == "selection":
                 return json_response(flow.selection(project_id, req.route_params["action_id"]))
+            if access.settings.mode == "Hosted":
+                raise FlowError("not_found", "Use authorized image URLs from conversation metadata.", 404)
             raw = (
                 flow.thumbnail(project_id, req.route_params["proposal_id"]) if operation == "thumbnail"
                 else flow.preview(project_id, req.route_params["proposal_id"])
@@ -211,6 +236,11 @@ def project(req: func.HttpRequest) -> func.HttpResponse:
 @app.route(route="projects/{project_id}/photos/{photo_id}", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
 def photo(req: func.HttpRequest) -> func.HttpResponse:
     return dispatch(req, "photo")
+
+
+@app.route(route="projects/{project_id}/assets", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+async def project_assets(req: func.HttpRequest) -> func.HttpResponse:
+    return await dispatch_conversation(req, "assets")
 
 
 @app.route(route="projects/{project_id}/conversation", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)

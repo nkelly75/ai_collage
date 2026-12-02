@@ -1,4 +1,4 @@
-import { ApiError, assetUrl, request } from './api'
+import { acceptImageAssets, ApiError, assetUrl, fetchImagePng, isHosted, request } from './api'
 import { projectIdError } from './projects'
 
 export interface OperationView {
@@ -88,7 +88,8 @@ function operationPath(id: string, requestId: string) {
 }
 
 function parseConversation(value: unknown, id: string): ConversationView {
-  if (!fields(value, ['project_id', 'revision', 'live_enabled', 'messages', 'baseline', 'pending', 'operation', 'proposals', 'selection']) ||
+  if (!fields(value, ['project_id', 'revision', 'live_enabled', 'messages', 'baseline', 'pending', 'operation', 'proposals', 'selection',
+    ...(isHosted() ? ['assets'] : [])]) ||
     value.project_id !== id || !text(value.revision) || !revision.test(value.revision) ||
     typeof value.live_enabled !== 'boolean' || !Array.isArray(value.messages) ||
     !(value.baseline === null || fields(value.baseline, ['proposal_id']) && proposalId(value.baseline.proposal_id)) ||
@@ -119,6 +120,7 @@ function parseConversation(value: unknown, id: string): ConversationView {
     typeof value.selection.enabled !== 'boolean' || !text(value.selection.reason) ||
     !nullableText(value.selection.confirmation)) invalid()
   if (value.selection.action !== null) parseSelection(value.selection.action)
+  acceptImageAssets(id, value.assets)
   return value as unknown as ConversationView
 }
 
@@ -153,7 +155,8 @@ export async function loadSelection(id: string, actionId: string, signal: AbortS
 
 export async function downloadCollage(id: string, proposalIdValue: string, signal: AbortSignal) {
   previewUrl(id, proposalIdValue)
-  const blob = await request(`${projectPath(id)}/proposals/${proposalIdValue}/preview`, signal, { binary: true })
+  const blob = isHosted() ? await fetchImagePng(id, `preview:${proposalIdValue}`, signal)
+    : await request(`${projectPath(id)}/proposals/${proposalIdValue}/preview`, signal, { binary: true })
   if (!(blob instanceof Blob)) throw new ApiError('No PNG was returned.')
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')

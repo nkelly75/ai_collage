@@ -346,8 +346,8 @@ lost responses are reconciled using reads, not redispatch or automatic repair.
 Selection preserves learned names and later proposals/messages. A subsequent
 ordinary edit still goes through the existing interpretation/generation stages.
 
-Downloading fetches the verified saved proposal PNG through the existing
-preview route and a temporary browser object URL, then releases that URL.
+Downloading fetches the stored proposal PNG through the Local preview route
+or an authorized Hosted Blob URL and a temporary browser object URL, then releases that URL.
 It does not regenerate, resize, accept or select. Both local actions work
 without live model access. The [API guide](api/README.md#local-source-selection-and-png-download)
 documents their DTOs and failure states.
@@ -399,12 +399,26 @@ is enforced in the adapter. Neither anonymous route attributes nor parsed
 headers establish trusted ingress by themselves.
 
 The public UI shell bootstraps Hosted admission through `/api/session` before
-mounting private routes. Fetches use same-origin cookie credentials; original
-photos, thumbnails and previews use the same protected origin. Central access
-loss unmounts private state, aborts requests, releases photo URLs and invalidates
-late responses. Logout warns only for unfinished work; saved unresolved work
-requires manual Check status after reopening. No cookie/token manager, browser
-draft persistence, automatic renewal or mutation replay is introduced.
+mounting private routes. Metadata fetches use same-origin cookie credentials.
+Hosted project/conversation responses add transient `assets` descriptors for
+exact committed images; `/api/projects/{id}/assets` renews an owner-authorized
+batch. The Blob adapter signs HTTPS/read-only, ten-minute user-delegation SAS
+URLs using the request's managed identity and a bounded process-memory key cache.
+The browser reads photos, thumbnails, previews and PNG downloads directly from
+Blob without app cookies/identity headers; Hosted binary proxy routes reject use.
+Local delivery is unchanged. Byte/digest validation remains on publication and
+backend model/source reads; direct browser delivery trusts the published immutable
+references rather than routing each image through Python validation.
+
+Asset URLs stay in page memory, keyed by logical/content identity. Displayed
+images remain unchanged across ordinary refreshes and idle expiry; demand or an
+expired failed load triggers one shared batch renewal with bounded replacement.
+No idle renewal timer runs. Central access loss unmounts private state, aborts
+renewal/download requests, clears URL caches and invalidates late responses.
+Copied URLs can still read their exact image until expiry after logout.
+Logout warns only for unfinished work; saved unresolved work requires manual
+Check status after reopening. No cookie/session-token manager, browser draft
+persistence, application-session renewal or mutation replay is introduced.
 Vite's default production build is Hosted; explicit Local builds support
 loopback preview, and invalid/cross-origin Hosted configuration fails.
 Application deployment staging copies the real Functions entry point and shared
@@ -414,7 +428,11 @@ not from a Windows virtualenv. The publishing wrapper builds the Hosted UI,
 then uses standard Core Tools remote Linux build and a separately pinned
 application-local SWA CLI when explicitly authorized. Bicep declares separate
 host/auth/workload identities, host/application storage, gateway-only ingress,
-Easy Auth and disabled model work. Session updates target only the auth child.
-These are implemented tooling paths, not verified deployed behavior; real
-authenticated cloud verification remains gated. See the [API](api/README.md) and
-[UI](web/README.md) guides for current setup and limits.
+Easy Auth and configured model enablement. Session updates target only the auth child.
+The focused delivery template owns exact-origin Blob CORS and the workload's
+account-scoped Storage Blob Delegator role; container data permissions stay scoped.
+Publishing supplies the exact Blob origin to the UI build and image/download CSP.
+The application is deployed and user-accepted within bounded
+[020](planning/020-authentication-and-deployment.md#parent-closeout-2026-12-02)
+scope; stage results retain actual verification and limitations. See the
+[API](api/README.md) and [UI](web/README.md) guides for current setup and limits.

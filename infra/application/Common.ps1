@@ -176,7 +176,7 @@ function Invoke-AppTemplate {
         [IO.File]::WriteAllText($parameterFile, ($params | ConvertTo-Json -Depth 40))
         $scope = if ($Group) { 'group' } else { 'sub' }
         $operation = if ($Mode -eq 'Preview') { 'what-if' } else { 'create' }
-        $args = @('deployment',$scope,$operation,'--name',$(if ($Group) { 'collage-session' } else { 'ai-collage-prod' }),
+        $args = @('deployment',$scope,$operation,'--name',$(if ($Group) { "collage-$Template" } else { 'ai-collage-prod' }),
             '--template-file',$compiled,'--parameters',"@$parameterFile")
         if ($Mode -eq 'Preview') { $args += '--no-pretty-print' }
         if ($Group) { $args += @('--resource-group',$Config.resourceGroup) } else { $args += @('--location',$Config.location) }

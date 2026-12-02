@@ -1,4 +1,5 @@
 from contextlib import ExitStack, contextmanager, nullcontext
+from datetime import datetime, timedelta, timezone
 import asyncio
 import io
 import json
@@ -14,7 +15,7 @@ from azure.core import MatchConditions
 from azure.core.credentials import AccessToken
 from azure.core.exceptions import HttpResponseError, ResourceNotFoundError, ServiceRequestError
 from azure.core.pipeline.transport import HttpResponse, RequestsTransport
-from azure.storage.blob import ContainerClient
+from azure.storage.blob import ContainerClient, UserDelegationKey
 import pytest
 from requests.structures import CaseInsensitiveDict
 from PIL import Image
@@ -24,6 +25,7 @@ from pydantic import ValidationError
 from ai_collage.agent.conversation import Conversation
 from ai_collage.application.projects import FlowError, ProjectFlow, ProjectSetup
 from ai_collage.storage.blob import BlobProjectStorage, Completion
+from ai_collage.storage import blob_delivery
 from ai_collage.engine.models import MAX_FILE_BYTES, CollageError
 from ai_collage.engine.projects import ProjectStore
 from ai_collage.storage.contracts import ProjectExists, ProjectNotFound, StorageBusy, StorageOutcomeUnknown, StorageUnavailable
@@ -799,6 +801,101 @@ def test_two_owners_isolate_same_project_operations_assets_and_leases(blobs, tmp
         third.load("proof")
     assert all(not flow.store.projects_dir.exists() and not flow.store.uploads_dir.exists() for flow in flows)
     assert all(any(key.startswith(f"owners/users/{owner}/") for owner in owners) for key in objects)
+
+
+def test_direct_image_grants_use_only_owner_published_references_without_image_downloads(web_blob, monkeypatch):
+    flow, container, _, originals = web_blob
+    scripted_send(flow, PROMPTS[0])
+    container.container_name = "collage"
+    signer = Mock()
+    signer.sign.side_effect = lambda container, assets, expires: assets
+    flow.storage.asset_signer = signer
+    read = Mock(wraps=flow.storage._read)
+    monkeypatch.setattr(flow.storage, "_read", read)
+    expires = datetime.now(timezone.utc) + timedelta(minutes=10)
+    assets = flow.storage.asset_urls("proof", ["P001"], photos=True, expires=expires)
+    assert set(assets) == {f"photo:{n}" for n in range(1, len(originals) + 1)} | {"preview:P001", "thumbnail:P001"}
+    assert all(value[0].startswith(f"{flow.storage.prefix}candidates/proof/") for value in assets.values())
+    assert all(not call.args[0].endswith((".png", ".jpg", ".jpeg")) for call in read.call_args_list)
+    assert {value[2] for value in assets.values()} <= {"image/png", "image/jpeg"}
+    signer.sign.reset_mock()
+    with pytest.raises(CollageError):
+        flow.storage.asset_urls("proof", ["P999"], photos=False, expires=expires)
+    signer.sign.assert_not_called()
+    foreign = BlobProjectStorage(container, "test-019c", "u-" + "f" * 64)
+    foreign.asset_signer = signer
+    with pytest.raises(ProjectNotFound):
+        foreign.asset_urls("proof", [], photos=True, expires=expires)
+    signer.sign.assert_not_called()
+    import function_app
+
+    access = SimpleNamespace(settings=SimpleNamespace(mode="Hosted"))
+    monkeypatch.setattr(function_app, "authorize", lambda req: access)
+    monkeypatch.setattr(function_app, "conversation_flow", lambda access: nullcontext(flow))
+    monkeypatch.setattr(function_app, "project_flow", lambda access: nullcontext(ProjectFlow(flow.store, flow.storage)))
+    req = func.HttpRequest("GET", "https://offline.invalid/api/projects/proof/assets", body=b"",
+                           route_params={"project_id": "proof", "photo_id": "1", "proposal_id": "P001"})
+    response = function_app._dispatch_conversation(req, "assets")
+    assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+    assert set(json.loads(response.get_body())) == {"project_id", "assets"}
+    assert set(json.loads(response.get_body())["assets"]) == set(assets)
+    assert function_app._dispatch_conversation(req, "thumbnail").status_code == 404
+    assert function_app._dispatch_project(req, "photo").status_code == 404
+
+
+def test_user_delegation_signatures_are_exact_read_only_and_key_cache_is_bounded(monkeypatch, caplog):
+    import base64
+
+    now = datetime.now(timezone.utc)
+    key = UserDelegationKey()
+    key.signed_oid, key.signed_tid = "workload", "tenant"
+    key.signed_start = (now - timedelta(minutes=5)).isoformat()
+    key.signed_expiry = (now + timedelta(hours=1)).isoformat()
+    key.signed_service, key.signed_version = "b", "2024-11-04"
+    key.value = base64.b64encode(b"k" * 32).decode()
+    service = Mock()
+    service.__enter__ = Mock(return_value=service)
+    service.__exit__ = Mock(return_value=False)
+    service.get_user_delegation_key.return_value = key
+    client = Mock(return_value=service)
+    monkeypatch.setattr(blob_delivery, "BlobServiceClient", client)
+    monkeypatch.setattr(blob_delivery, "_cached", None)
+    signer = blob_delivery.BlobAssetSigner("https://collageprod.blob.core.windows.net", Mock(), "workload")
+    expires = now + timedelta(minutes=10)
+    inputs = {"photo:1": ("owners/one/photo.png", "a" * 64, "image/png"),
+              "preview:P001": ("owners/one/preview.png", "b" * 64, "image/png")}
+    assets = signer.sign("collage", inputs, expires)
+    signer.sign("collage", inputs, expires)
+    service.get_user_delegation_key.assert_called_once()
+    assert client.call_args.kwargs["logging_enable"] is False
+    assert client.call_args.kwargs["retry_total"] == 0
+    tokens = [parse_qs(urlsplit(asset["url"]).query) for asset in assets.values()]
+    for token in tokens:
+        assert token["sp"] == ["r"] and token["sr"] == ["b"] and token["spr"] == ["https"]
+        assert token["rscc"] == ["no-store"] and token["rsct"] == ["image/png"]
+        assert "st" not in token and "saoid" not in token
+        assert datetime.fromisoformat(token["se"][0].replace("Z", "+00:00")) <= expires
+    assert tokens[0]["sig"] != tokens[1]["sig"]
+    assert urlsplit(assets["photo:1"]["url"]).path == "/collage/owners/one/photo.png"
+    monkeypatch.setattr(blob_delivery, "_cached", ((signer.account_url, "workload"), expires, key))
+    signer.sign("collage", inputs, expires)
+    assert service.get_user_delegation_key.call_count == 2
+    blob_delivery.BlobAssetSigner(signer.account_url, Mock(), "another-workload").sign("collage", inputs, expires)
+    assert service.get_user_delegation_key.call_count == 3
+    with pytest.raises(StorageUnavailable):
+        signer.sign("collage", inputs, now + timedelta(minutes=11))
+    monkeypatch.setattr(blob_delivery, "generate_blob_sas", Mock(side_effect=ValueError("private-key")))
+    with pytest.raises(StorageUnavailable, match="signing is unavailable"):
+        signer.sign("collage", inputs, expires)
+    monkeypatch.setattr(blob_delivery, "_cached", None)
+    service.get_user_delegation_key.side_effect = ServiceRequestError("https://private.invalid/?sig=private-secret")
+    import function_app
+
+    with pytest.raises(StorageUnavailable) as failed:
+        signer.sign("collage", inputs, expires)
+    response = function_app.request_error(failed.value)
+    assert response.status_code == 503
+    assert "private-secret" not in caplog.text and "sig=" not in response.get_body().decode()
 
 
 def test_owner_mismatch_and_old_head_fail_without_publication(blobs, prepared):

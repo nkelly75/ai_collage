@@ -69,7 +69,7 @@ resource dataStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     allowCrossTenantReplication: false
   }
 }
-resource dataBlobs 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+resource dataBlobs 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' existing = {
   parent: dataStorage
   name: 'default'
 }
@@ -189,6 +189,11 @@ resource settings 'Microsoft.Web/sites/config@2022-03-01' = {
     AI_COLLAGE_LIVE: config.liveModelsEnabled ? '1' : '0'
     FUNCTIONS_REQUEST_BODY_SIZE_LIMIT: '167772160'
   }
+}
+module delivery 'delivery.bicep' = {
+  name: 'collage-delivery'
+  params: { config: config, uiOrigin: 'https://${gateway.outputs.gatewayHost}' }
+  dependsOn: [dataStorage]
 }
 module auth 'auth.bicep' = {
   name: 'collage-auth'

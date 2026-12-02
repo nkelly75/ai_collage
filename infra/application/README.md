@@ -195,9 +195,34 @@ The six-photo observation at 4 returned four prompt images, one delayed 200
 and one 60-second 503. Sixteen provides headroom, not proof overflow queueing
 is sound or six-photo/history/model-enabled capacity has passed. No new
 application probes or load campaign accompanied the final rollout. Image
-delays/failures are accepted temporary limitations; direct-to-storage delivery
-with short-lived SAS is deferred until after model-enabled functionality.
-No new UI queuing, automatic retry or timeout behavior is implemented.
+delays/failures were accepted temporary limitations. Direct-to-storage delivery
+with short-lived SAS is implemented separately in 020e after model enablement;
+its practical behavior is now user-accepted, including idle-expiry renewal and
+guest-browser use; see [020e results](../../planning/020e_results.md).
+That concurrency change introduced no UI queuing, automatic retry or timeout behavior.
+
+### Direct Blob image policy
+
+The 020e delivery template adds only account-scoped **Storage Blob Delegator**
+for the existing workload identity and Blob CORS for the exact gateway UI origin:
+GET/HEAD, no custom request headers, exposed Content-Type/Content-Length/
+x-ms-request-id and a 600-second preflight cache. Existing container-scoped
+data access, keyless/private storage and capacity remain unchanged.
+
+```powershell
+.\infra\application\delivery.ps1                  # Offline compile
+.\infra\application\delivery.ps1 -Cloud           # Focused what-if
+.\infra\application\delivery.ps1 -Cloud -Apply    # Separately authorized apply
+.\infra\application\readback.ps1 -Cloud
+```
+
+Do not run a full infrastructure apply to publish this policy. The normal
+offline publisher sets `VITE_BLOB_ORIGIN` from the data account; Web publication
+adds only that origin to CSP `img-src`/`connect-src`. Functions and Web must be
+published together for the transient descriptor contract. Readback checks exact
+CORS and the dedicated role inventory in addition to existing safeguards.
+Keep preceding reviewed packages and pre-change CORS/role state for rollback;
+restore policy and packages together, without changing photos, sessions or models.
 
 Normal `readback.ps1 -Cloud` expects concurrency 16. The earlier values 1 and 4
 remain available only as explicit **read-only expectations** for historical/

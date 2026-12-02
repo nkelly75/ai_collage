@@ -5,7 +5,8 @@ import { PhotoStrip } from './PhotoStrip'
 import type { Project } from './projects'
 import { useConversation } from './useConversation'
 import { useHostedSession, useUnfinishedWork } from './sessionContext'
-import { checkImageSession } from './api'
+import { cancelImageRenewal, isHosted } from './api'
+import { AssetImage } from './AssetImage'
 
 function PreviewLoading({ message, overlay = false }: { message: string; overlay?: boolean }) {
   return <p className={overlay ? 'preview-update' : 'preview-loading empty-note'} aria-live="polite">
@@ -23,9 +24,10 @@ function Preview({ projectId, proposalId, current = false, updating = false }: {
     : <>
       {(!loaded || updating) && <PreviewLoading overlay={current}
         message={updating ? 'Updating current collage...' : `Loading preview ${proposalId}...`} />}
-      <img className="active-preview" crossOrigin="anonymous" src={previewUrl(projectId, proposalId)}
+      <AssetImage className="active-preview" src={isHosted() ? undefined : previewUrl(projectId, proposalId)}
+        asset={isHosted() ? { projectId, key: `preview:${proposalId}` } : undefined}
         alt={`Proposal ${proposalId}`} aria-busy={!loaded || updating} onLoad={() => setLoaded(true)}
-        onError={() => { setLoaded(false); setFailed(true); checkImageSession() }} />
+        onError={() => { setLoaded(false); setFailed(true) }} />
     </>
 }
 
@@ -62,13 +64,15 @@ function Thumbnail({ projectId, proposalId, onOpen }: { projectId: string; propo
   const [failed, setFailed] = useState(false)
   return <Button variant="link" className="history-thumbnail" aria-label={`View collage ${proposalId}`} onClick={onOpen}>
     {failed ? <span>Thumbnail unavailable; open saved preview.</span>
-      : <img loading="lazy" crossOrigin="anonymous" src={thumbnailUrl(projectId, proposalId)}
-        alt={`Collage ${proposalId} thumbnail`} onError={() => { setFailed(true); checkImageSession() }} />}
+      : <AssetImage loading="lazy" src={isHosted() ? undefined : thumbnailUrl(projectId, proposalId)}
+        asset={isHosted() ? { projectId, key: `thumbnail:${proposalId}` } : undefined}
+        alt={`Collage ${proposalId} thumbnail`} onError={() => setFailed(true)} />}
     <span>Collage {proposalId}</span>
   </Button>
 }
 
 export function RealWorkspace({ project }: { project: Project }) {
+  useEffect(() => () => cancelImageRenewal(project.id), [project.id])
   const hosted = useHostedSession()
   const [draft, setDraft] = useState('')
   const [viewed, setViewed] = useState<string | null>(null)

@@ -68,6 +68,11 @@ foreach ($name in @($config.hostStorageName,$config.dataStorageName)) {
     Require ($storage.properties.allowSharedKeyAccess -eq $false -and $storage.properties.allowBlobPublicAccess -eq $false -and
         $storage.properties.supportsHttpsTrafficOnly -eq $true -and $storage.properties.minimumTlsVersion -eq 'TLS1_2') 'private keyless storage'
 }
+$cors = (Read-Arm "$($outputs.dataStorageId)/blobServices/default" '2023-05-01').properties.cors.corsRules
+Require (@($cors).Count -eq 1 -and ($cors[0].allowedOrigins -join ',') -ceq "https://$($outputs.gatewayHost)" -and
+    (($cors[0].allowedMethods | Sort-Object) -join ',') -ceq 'GET,HEAD' -and ($cors[0].allowedHeaders -join ',') -ceq '' -and
+    (($cors[0].exposedHeaders | Sort-Object) -join ',') -ceq 'Content-Length,Content-Type,x-ms-request-id' -and
+    $cors[0].maxAgeInSeconds -eq 600) 'exact Blob read CORS'
 foreach ($name in @('scm','ftp')) {
     Require ((Read-Arm "$($outputs.appId)/basicPublishingCredentialsPolicies/$name").properties.allow -eq $false) 'publishing basic authentication'
 }
@@ -133,6 +138,7 @@ $expectedRoles = @{
     $hostIdentity.properties.principalId = @("$base/Microsoft.Storage/storageAccounts/$($config.hostStorageName)|b7e6dc6d-f1e8-4753-8033-0f276bb0955b",
         "$($outputs.insightsId)|3913510d-42f4-4e42-8a64-420c390055eb")
     $workload.properties.principalId = @("$($outputs.dataStorageId)/blobServices/default/containers/$($config.container)|ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+        "$($outputs.dataStorageId)|db58b8e5-c6ad-4a2a-8342-4190687cbf4a",
         "$($config.foundryResourceId)|5e0bd9bd-7b93-4f28-af87-19fc36ad61bd")
     $authIdentity.properties.principalId = @()
 }

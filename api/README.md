@@ -180,8 +180,33 @@ deploy these Functions with an unprotected principal-header injection path.
 Every Hosted mutation requires exact configured Origin, including multipart;
 missing/`null`/foreign Origin is rejected before application work. There is no
 permissive credentialed CORS. All private responses/errors are no-store.
-The browser's `X-Collage-Identity` header and native image `session_identity`
-query only reject an account mismatch; neither selects or authenticates an owner.
+The browser's `X-Collage-Identity` header only rejects an account mismatch;
+it never selects or authenticates an owner.
+
+### Hosted image delivery
+
+Hosted project detail/create and conversation GET responses include an `assets`
+map keyed by `photo:<number>`, `preview:<proposal>` or `thumbnail:<proposal>`.
+Each entry contains `identity` (immutable SHA-256), `url` and UTC `expires_at`.
+`GET /api/projects/<id>/assets` returns `{project_id,assets}` for all currently
+published photos/proposals after normal admission and owner checks. These
+responses are `no-store`; descriptors are transient, not saved project records.
+
+The existing workload managed identity signs exact-blob, HTTPS-only/read-only
+user-delegation SAS URLs, valid at most ten minutes from authorization. Delegation
+keys stay in a bounded, expiry-aware server-process cache. Signing resolves
+committed references without downloading image bodies or rendering. Existing
+project presence/size checks remain; no new per-image signing HEAD is added.
+There is no arbitrary-path signer or account-key fallback.
+
+Hosted photos, previews, thumbnails and PNG downloads read Blob directly, without
+app cookies or identity headers. Hosted binary API routes return 404 rather than
+proxying bytes; the Local routes below remain unchanged. The UI shares on-demand
+batch renewal, preserves displayed images while idle and uses existing access-loss
+handling for application 401/403. Blob failure alone does not log the user out.
+A copied URL remains a bearer grant until expiry, including after logout/session
+expiry. Never put real signed URLs in logs, exports, persistent browser storage
+or project records.
 
 The UI clears private state on authentication/admission failure, without
 deleting saved work or cancelling server work. Reopened interrupted work

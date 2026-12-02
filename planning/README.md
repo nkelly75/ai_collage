@@ -176,8 +176,11 @@ not authenticated deployment. Optional performance follow-ups are deferred;
 further implementation and live measurements require separate approval.
 
 [020: Authentication and deployment](020-authentication-and-deployment.md)
-is a **parent tracker for design and gated follow-up**, not provisioning
-approval. [The living design](../auth-deploy.md) records
+is **complete and closed with user acceptance on 2026-12-02**, covering numbered
+subphases 020a-020e; see the
+[parent closeout](020-authentication-and-deployment.md#parent-closeout-2026-12-02).
+Deferred pilot/operator work is not an unfinished subphase or fresh execution
+approval. [The design](../auth-deploy.md) records
 personal Microsoft accounts, explicit admission, the cookie approach and the
 proposed SWA/Front Door/Functions arrangement. The
 [020a isolated proof brief](020a-hosting-and-authentication-proof.md) has
@@ -231,8 +234,8 @@ is **complete and closed with explicit user acceptance on 2026-12-02**; see
 [results and closeout](020d_results.md#020d-closeout-user-accepted-hosted-workflows-2026-12-02).
 Main/guest hosted workflows and PNG download are user-confirmed. Live mode
 remains enabled; persistent configuration keeps future deployments aligned.
-Existing image-delivery limitations and diagnostics are retained. Emma/pilot
-onboarding and parent-020 closeout remain separate.
+Historical image-delivery limitations and diagnostics are retained; subsequent
+020e acceptance is recorded separately below. Emma/pilot onboarding remains separate.
 On 2026-12-02 the user also observed natural session expiry and easy sign-in
 again, accepting session handling as good enough for now; see the
 [results](020d_results.md#natural-session-expiry-and-sign-in-user-observation-2026-12-02).
@@ -241,14 +244,16 @@ This is normal-use evidence, not a measured expiry-boundary or revocation test.
 The separately approved [UI cleanup before 020e](020_ui_cleanup_results.md)
 removes the explanatory banner, consolidates hosted Sign out, restores the
 desktop viewport budget and makes diagnostic controls URL-opt-in. It is
-implemented and published to SWA with static asset identity verified;
-authenticated user smoke/visual acceptance remain tracked there.
-020e performance work remains separate.
+complete and user-accepted following publication; its evidence remains in that
+record rather than being inferred from static verification.
 
-[020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) is a
-draft specification: reliability-first direct image/download reads, ten-minute
-read-only URLs and automatic renewal. Scope and lifetime trade-offs are agreed;
-implementation and hosted execution are not yet approved.
+[020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) is
+**complete and closed with user acceptance on 2026-12-02**: reliability-first
+direct image/download reads, ten-minute read-only URLs and automatic renewal.
+Functions/SWA publication followed successful offline checks.
+[Execution results](020e_results.md) record delivery and successful user-led
+conversation, PNG download, idle-expiry renewal and guest-browser observations.
+No required checks or numbered 020 subphases remain open.
 
 Deferred [operator data inspection](020-authentication-and-deployment.md#deferred-operator-data-inspection)
 would support pilot diagnosis using container-scoped read-only access,
@@ -297,11 +302,12 @@ and record 003 spans several feature increments.
 | [019c: Complete web persistence](019c-complete-web-persistence.md) | Complete and closed after offline/real-account verification and user acceptance. | [Results](019c_results.md); complete locally hosted web workflow with Blob persistence. |
 | [019d: Performance results](019d_results.md) | Complete and closed with user acceptance following offline/browser verification. | Preserved raw evidence, controlled transport reductions, real-photo thumbnails and production request observations. |
 | [019d: Measured reads and stored thumbnails](019d-measured-read-and-thumbnail-improvements.md) | Complete and closed with user acceptance. | Metadata-only snapshots, targeted image reads, bounded GETs and stored thumbnails; later optimization remains separate. |
-| [020: Authentication and deployment](020-authentication-and-deployment.md) | Parent remains open; 020c closed with limitations, 020d complete and user-accepted. | [Living design](../auth-deploy.md); broader pilot remains separately scoped. |
-| [020a: Hosting and authentication proof](020a-hosting-and-authentication-proof.md) | All three gates user-accepted as a successful bounded proof with limitations; retention follow-up remains open. | [Gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof); no two-worker experiments or automatic real-application deployment. |
-| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Original scope complete and user-accepted; subsequent authorized guest-array/logging afterthoughts prepared offline for review. | [Results](020b_results.md); real API/UI admission, owner-scoped persistence and session/recovery UX, with hosted enforcement in 020c. |
+| [020: Authentication and deployment](020-authentication-and-deployment.md) | Complete and closed with user acceptance on 2026-12-02; all numbered subphases 020a-020e are closed. | [Parent closeout](020-authentication-and-deployment.md#parent-closeout-2026-12-02); broader pilot/operator work remains separately scoped. |
+| [020a: Hosting and authentication proof](020a-hosting-and-authentication-proof.md) | Complete and closed with documented limitations; cloud/Entra retirement and proof-source removal are complete. | [Gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof) and [retirement](020a_results.md#cloud-retirement-2026-12-02); historical evidence retained. |
+| [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Complete and closed with user acceptance; later hosted configuration/workflow outcomes are recorded in 020c/020d. | [Results](020b_results.md); real API/UI admission, owner-scoped persistence and session/recovery UX. |
 | [020c: Real application deployment](020c-real-application-deployment.md) | Complete and closed with explicit user acceptance and limitations; HTTP concurrency 16/one instance applied, models disabled at closeout. | [Results](020c_results.md); [operator guide](../infra/application/README.md). Image delays/503s remain accepted limitations; remaining hosted/session/access checks are uncompleted, not passes. |
-| [020d: Hosted model enablement](020d-hosted-model-enablement.md) | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. | [Results](020d_results.md); live mode enabled, zero agent inference calls. Existing limitations/diagnostics retained; pilot/performance work remains separate. |
+| [020d: Hosted model enablement](020d-hosted-model-enablement.md) | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. | [Results](020d_results.md); live mode enabled, zero agent inference calls. Historical limitations/diagnostics retained; subsequent image delivery is recorded in 020e. |
+| [020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) | Complete and closed with user acceptance on 2026-12-02. | [Results](020e_results.md); direct images/downloads, on-demand idle-expiry renewal and positive guest feedback in Brave. |
 
 Historical status statements, instructions, and budgets apply only to their
 recorded increments. They do not authorize new implementation, service calls,
@@ -321,7 +327,7 @@ from the original proposal are:
 | Independently shaped frames and pan/zoom waited for a future graphical UI. | Cover frames and pan/zoom already work through JSON recipes. Graphical controls remain future work; outside borders and rounded corners are also implemented. |
 | Image-background fitting was unresolved, and the draft used `expand=True` for rotation. | An ordinary lowest photo layer supplies an image background. Tilt uses centre-preserving rotation and validated sampled footprints; angles are -10 to +10 degrees, not the draft schema's -15 to +15. |
 | Phase 1 included model-generated layouts and durable conversations. | Offline foundation, durable conversations, and fixed checkpoint A layout/refinement/acceptance cases now pass. Phase 010 improved grounding, navigation and recovery; human trial 04 produced an accepted image. General reliability and broader Phase 1 sign-off remain outstanding. |
-| Captions, shadows, UI, and authenticated cloud deployment were envisioned. | The local React UI and Functions-backed project persistence are implemented; captions, shadows and authenticated cloud deployment remain unimplemented. Historical model names, hosting details, and cost estimates are not verified current selections or prices. |
+| Captions, shadows, UI, and authenticated cloud deployment were envisioned. | React UI, Functions-backed persistence and private authenticated Azure deployment are implemented and accepted within bounded 018-020 scope; captions and shadows remain unimplemented. Historical model names and cost estimates are not verified current selections or prices. |
 
 Format 1 and 2 saved projects remain untouched archives, not loadable or migrated by
 the current CLI. Their PNGs remain viewable. Current reproduction instructions
@@ -338,40 +344,28 @@ transport and validated proposals have been exercised in bounded evaluations
 and human-led trials. Model-generated geometry can still require corrections;
 future evaluation needs separate approval.
 
-React + TypeScript + Vite remains the intended UI, with backend-rendered
-previews. The locally hosted UI/Functions and private Blob persistence are
-implemented; authenticated Azure hosting remains unimplemented, initially with
-backend-mediated image transfers. Authentication and per-user authorization
-are gates before sharing a cloud deployment; the local development-owner
-namespace is not authentication. [auth-deploy.md](../auth-deploy.md) holds
-the proposed deployment design, not current implemented behavior.
+React + TypeScript + Vite provides the UI, with backend-rendered previews.
+Local UI/Functions and private Blob persistence remain supported. The accepted
+Azure deployment has explicit admission, per-user ownership, managed-identity
+service access and direct Blob image delivery with short-lived grants.
+The local development-owner namespace is not authentication.
+[auth-deploy.md](../auth-deploy.md) retains design rationale and historical handoff;
+[architecture.md](../architecture.md) and current guides describe implemented behavior.
 
 ## Future phases
 
-### Tentative sequence after 019
+### Deferred follow-ups after 020
 
-With 019 closed, the next larger direction is the blueprint's
-[authenticated cloud deployment](001-project-blueprint.md#phase-3-authenticated-cloud-deployment).
-This is a rough sequence, not approved scope, fixed phase numbering or permission
-to provision resources or make service calls. [020](020-authentication-and-deployment.md)
-now records the parent scope and gates. The isolated
-[020a proof](020a-hosting-and-authentication-proof.md) has completed offline
-authoring and separately approved gate 1 execution; later steps remain gated
-and can be split or combined when their
-briefs are agreed.
+The former after-019 hosting sequence is complete through 020a-020e, within the
+recorded acceptance boundaries. No new phase or execution is implied by closure.
 
-| Step | High-level outcome |
-|---|---|
-| Authentication and deployment design and isolated proof ([020a](020a-hosting-and-authentication-proof.md)) | Personal Microsoft accounts through the existing workforce Entra tenant are the selected invited-user direction. Offline authoring covers isolated East US SWA/Front Door/Functions trials; resource/test/spending limits and each cloud execution gate require explicit user review/triggering. |
-| Authentication and ownership implementation | Sign-in, explicitly permitted users and server-enforced ownership across projects, uploads, conversations, previews and downloads; no local authentication bypass in deployment. |
-| Private Azure pilot deployment | Separate deployed resources, backend managed identity for Blob/Foundry, suitable region, SPA routing and hosting that accommodates model-stage requests. |
-| Hosted verification and measurements | Establish the developer's main-account workflow, then test a separate developer-controlled personal Microsoft account invited as a non-admin guest before inviting Emma. Verify access isolation and the complete user workflow, then repeat browsing and bounded generation measurements under the deployed identity/network configuration. |
-| Optional evidence-driven performance improvements | Investigate client/credential reuse and authorized direct image delivery if hosted measurements justify them; conversation read projections and original-photo thumbnails remain lower-priority candidates. |
-
-Performance ideas are not prerequisites for the first private pilot and do not
-reopen 019. Detailed authentication-versus-Blob timing investigation is deferred
-until hosted measurements warrant it. Richer editing and vision remain separate
-product directions, not deployment prerequisites.
+Emma/pilot onboarding and the deferred read-only operator inspection runbook
+remain possible next work. Optional fresh-resource redeployment and additional
+evidence-led performance improvements need their own scope/approval; direct
+Blob delivery is already implemented, not an outstanding optimization.
+Richer editing and vision remain separate product directions.
+Historical unperformed checks and broader blueprint sign-off are not
+retroactively satisfied by bounded 020 closure.
 
 ### Brief and approval conventions
 

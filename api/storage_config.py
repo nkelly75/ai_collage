@@ -86,7 +86,7 @@ def project_flow(access: Access | None = None):
     settings = BlobSettings(access.settings.namespace, None) if hosted else blob_settings()
     from azure.identity import AzureCliCredential, ManagedIdentityCredential
     from azure.storage.blob import ContainerClient
-    from ai_collage.storage.blob import BlobProjectStorage
+    from ai_collage.storage.blob import BlobAssetSigner, BlobProjectStorage
 
     options = {}
     if settings.ledger is not None:
@@ -123,6 +123,10 @@ def project_flow(access: Access | None = None):
                 from blob_metrics import MeasuredBlobProjectStorage
 
                 storage = MeasuredBlobProjectStorage(container, settings.namespace, metrics, access.owner_id)
+            if hosted:
+                storage.asset_signer = BlobAssetSigner(
+                    access.settings.account_url, credential, access.settings.client_id,
+                )
             with storage.read_scope():
                 yield ProjectFlow(store, storage)
 

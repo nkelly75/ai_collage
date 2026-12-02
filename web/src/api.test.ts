@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { accessEvents, admitBrowserAccess, apiUrl, assetUrl, checkImageSession, clearBrowserAccess,
-  ApiError, listProjects, loadProject, request, saveProject } from './api'
+import { acceptImageAssets, accessEvents, admitBrowserAccess, apiUrl, assetUrl, cachedImageAsset, clearBrowserAccess,
+  ApiError, fetchImagePng, listProjects, loadProject, request, resolveImageAsset, saveProject } from './api'
 import { clearDiagnostics, diagnosticsSnapshot } from './diagnostics'
+import { blobOrigin, imageAssets } from './test/conversation'
 
 const size = { width: 1600, height: 900 }
 const detail = {
@@ -56,16 +57,20 @@ describe('bounded API requests', () => {
 
   describe('hosted request boundary', () => {
     const identity = 'u-' + 'a'.repeat(64)
-    beforeEach(() => { vi.stubEnv('VITE_APP_MODE', 'Hosted'); admitBrowserAccess(identity) })
+    beforeEach(() => {
+      vi.stubEnv('VITE_APP_MODE', 'Hosted'); vi.stubEnv('VITE_BLOB_ORIGIN', blobOrigin)
+      clearBrowserAccess(); admitBrowserAccess(identity)
+    })
 
-    it('uses only same-origin cookie requests and binds native asset URLs to the admitted account', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(response(detail))
+    it('uses same-origin metadata requests and authorized direct Blob images', async () => {
+      const assets = imageAssets()
+      vi.mocked(fetch).mockResolvedValueOnce(response({ ...detail, assets }))
       const project = await loadProject('trip', signal())
       expect(fetch).toHaveBeenCalledWith(location.origin + '/api/projects/trip', expect.objectContaining({
         credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
         headers: { 'X-Collage-Identity': identity },
       }))
-      expect(project.photos[0].src).toBe(location.origin + '/api/projects/trip/photos/1?session_identity=' + identity)
+      expect(project.photos[0].src).toBe(assets['photo:1'].url)
       expect(assetUrl('/api/projects/trip/proposals/P001/preview')).toContain('?session_identity=' + identity)
       vi.stubEnv('VITE_API_BASE_URL', 'https://other.example')
       expect(() => apiUrl('api/projects')).toThrow('same-origin')
@@ -115,17 +120,71 @@ describe('bounded API requests', () => {
       } finally { accessEvents.removeEventListener('lost', lost) }
     })
 
-    it('checks one session after native image failure and detects an account switch', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(response({ mode: 'Hosted', identity: 'u-' + 'b'.repeat(64) }))
+    it('shares one renewal batch and clears access on renewal session expiry', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(response({}, 401))
       const lost = vi.fn()
       accessEvents.addEventListener('lost', lost)
       try {
-        checkImageSession(); checkImageSession()
-        await vi.advanceTimersByTimeAsync(1)
+        const one = resolveImageAsset('trip', 'photo:1', signal())
+        const two = resolveImageAsset('trip', 'photo:2', signal())
+        await Promise.all([expect(one).rejects.toMatchObject({ name: 'AbortError' }),
+          expect(two).rejects.toMatchObject({ name: 'AbortError' })])
         expect(fetch).toHaveBeenCalledTimes(1)
-        expect(vi.mocked(fetch).mock.calls[0][1]?.headers).toEqual({})
+        expect(vi.mocked(fetch).mock.calls[0][0]).toBe(location.origin + '/api/projects/trip/assets')
         expect(lost).toHaveBeenCalledTimes(1)
       } finally { accessEvents.removeEventListener('lost', lost) }
+    })
+
+    it('does nothing while idle, renews on demand, and preserves unchanged valid URLs', async () => {
+      const first = imageAssets()
+      acceptImageAssets('trip', first)
+      await vi.advanceTimersByTimeAsync(60_000)
+      acceptImageAssets('trip', imageAssets())
+      expect(cachedImageAsset('trip', 'photo:1')?.url).toBe(first['photo:1'].url)
+      await vi.advanceTimersByTimeAsync(2 * 60 * 60_000)
+      expect(fetch).not.toHaveBeenCalled()
+      const fresh = imageAssets()
+      vi.mocked(fetch).mockResolvedValueOnce(response({ project_id: 'trip', assets: fresh }))
+      const values = await Promise.all([resolveImageAsset('trip', 'photo:1', signal()),
+        resolveImageAsset('trip', 'photo:2', signal())])
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(values[0].url).toBe(fresh['photo:1'].url)
+      expect(values[1].url).toBe(fresh['photo:2'].url)
+      clearBrowserAccess()
+      expect(cachedImageAsset('trip', 'photo:1')).toBeUndefined()
+    })
+
+    it('downloads PNG bytes directly without credentials and does not sign out on a Blob failure', async () => {
+      const assets = imageAssets()
+      acceptImageAssets('trip', assets)
+      vi.mocked(fetch).mockResolvedValueOnce(new Response('png-bytes', { headers: { 'Content-Type': 'image/png' } }))
+      const png = await fetchImagePng('trip', 'preview:P001', signal())
+      expect(await png.text()).toBe('png-bytes')
+      expect(fetch).toHaveBeenCalledWith(assets['preview:P001'].url, expect.objectContaining({
+        credentials: 'omit', mode: 'cors', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store',
+      }))
+      const lost = vi.fn()
+      accessEvents.addEventListener('lost', lost)
+      try {
+        vi.mocked(fetch).mockResolvedValueOnce(new Response('private-sig-failure', { status: 403 }))
+        await expect(fetchImagePng('trip', 'preview:P001', signal())).rejects.toThrow('Stored PNG')
+        expect(lost).not.toHaveBeenCalled()
+        expect(fetch).toHaveBeenCalledTimes(2)
+        expect(JSON.stringify(diagnosticsSnapshot())).not.toMatch(/sig=|private-sig|blob.core/)
+      } finally { accessEvents.removeEventListener('lost', lost) }
+    })
+
+    it('rejects unexpected signed origins and discards late renewal after an account switch', async () => {
+      const invalid = imageAssets()
+      invalid['photo:1'].url = invalid['photo:1'].url.replace(blobOrigin, 'https://other.blob.core.windows.net')
+      expect(() => acceptImageAssets('trip', invalid)).toThrow('image access URL')
+      let finish!: (value: Response) => void
+      vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      const pending = resolveImageAsset('trip', 'photo:1', signal())
+      admitBrowserAccess('u-' + 'b'.repeat(64))
+      finish(response({ project_id: 'trip', assets: imageAssets() }))
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+      expect(cachedImageAsset('trip', 'photo:1')).toBeUndefined()
     })
   })
 

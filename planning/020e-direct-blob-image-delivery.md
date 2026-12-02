@@ -1,12 +1,15 @@
 # 020e: Direct Blob image delivery
 
-**Status: Draft specification for review; not execution approval.**
-The user has agreed the scope, ten-minute URL lifetime, automatic renewal and
-acceptance approach below. The user prefers a new branch and a small, focused
-change: relevant offline checks, then deployment for user-led testing, without
-an automated browser or benchmark campaign. Implementation, branch creation,
-Azure changes and publication still require explicit approval. Agent inference
-allowance remains **zero**.
+**Status: Complete and closed with user acceptance on 2026-12-02.**
+On 2026-12-02 the user activated `nkelly/web-perf` and explicitly authorized
+implementation of this specification and Functions/SWA publication after
+successful offline checks, including the scoped delivery policy changes.
+Keep this a small, focused change without an automated browser or benchmark
+campaign. See [execution results](020e_results.md) for progress and evidence.
+The [closeout](020e_results.md#closeout-2026-12-02) records successful user-led
+workflow, guest-browser and idle-renewal observations. This specification is
+now a closed record, not authorization for further execution.
+Agent inference allowance remains **zero**.
 
 020c/020d remain closed with their recorded outcomes. This phase addresses
 image-delivery reliability first and speed second; it is not another hosting
@@ -160,11 +163,11 @@ reuse or successful transfer. Do not add a telemetry service for this work.
 
 ### Implementation and offline checks
 
-Requires explicit approval of the reviewed specification. Implement the API,
+The reviewed specification is approved. Implement the API,
 storage-adapter, UI, Bicep/readback and directly related documentation changes.
 Keep Azure SDK details at the existing adapter boundary; do not make the engine
-or model provider aware of SAS. Work on a new branch once branch creation is
-authorized; do not commit, stash or discard existing work to prepare it.
+or model provider aware of SAS. Use the user's active `nkelly/web-perf` branch;
+do not commit, stash or discard existing work to prepare it.
 
 Extend existing unit/contract tests for changed behavior rather than creating
 a separate test framework or exhaustive browser matrix. Focus on:
@@ -196,7 +199,8 @@ expanding this phase into a general refactor or validation project.
 
 ### Deployment and user-led acceptance
 
-Once cloud changes and publication are explicitly approved:
+The user's conditional deployment approval covers this sequence after successful
+offline checks:
 
 1. Apply only the reviewed delegation permission, Blob CORS and exact-origin CSP,
    publish the affected API/UI packages, and read back protected configuration.
@@ -240,6 +244,6 @@ Functions capacity change or clean-redeployment exercise. Proof-environment
 retirement is separate work. Do not add a `LESSONS.md` entry unless the implemented
 approach works well and the user agrees the concrete lesson.
 
-No staging, commits, pushes or branch changes are authorized by this draft.
+No staging, commits, pushes or branch changes are authorized by this approval.
 Stop on unexpected permission expansion, credential disclosure, owner-isolation
 failure, uncertain cloud mutation or a required change outside these boundaries.

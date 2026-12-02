@@ -36,6 +36,8 @@ Build includes TypeScript checking, then bundles into `dist`. Its default is
 **Hosted**, with same-origin API/cookie delivery; development defaults to Local.
 `VITE_APP_MODE=Local|Hosted` can select explicitly. Hosted rejects
 `VITE_API_BASE_URL` rather than silently using loopback or another origin.
+Hosted builds require `VITE_BLOB_ORIGIN` set to the exact HTTPS Blob account
+origin; the application publisher supplies it from production configuration.
 Tests/lint are separate. `npm run dev` serves source with live updates;
 `npm run preview` serves the production build on loopback for inspection,
 not as a production server.
@@ -87,6 +89,24 @@ History uses persisted thumbnails; opening a historical modal, Current collage
 and Download PNG use the original full-resolution preview. An unavailable
 thumbnail stays explicit and can still be opened; it does not silently download
 full images for the history list.
+
+### Hosted direct images
+
+Hosted photos, thumbnails, full previews and PNG downloads use short-lived,
+read-only Blob URLs supplied by the authenticated API. No application cookie
+or identity header is sent to Blob. URLs remain only in page memory; downloads
+use a temporary object URL and keep the existing project/proposal filename.
+Local image delivery is unchanged.
+
+Already displayed images do not reload when their ten-minute URLs expire.
+Opening/downloading an expired asset renews one authorized project batch; a
+failed native image gets at most one expiry-related renewal/replacement.
+Idle tabs run no renewal timer. Application-session expiry uses the existing
+sign-in flow; a Blob error alone remains an image/download error. Refreshing
+the page gets fresh metadata/URLs. Copied bearer URLs may remain usable until
+expiry after sign-out; never share them or include them in diagnostic artifacts.
+Direct cross-origin resource timing fields can be absent or zero without
+Timing-Allow-Origin; that does not prove a cache hit or successful transfer.
 
 ## What to try
 
