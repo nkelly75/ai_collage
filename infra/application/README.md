@@ -280,6 +280,60 @@ Front Door backend service tag and exact FDID, with Easy Auth enforcing
 authentication. Separate SCM ingress permits only the publisher `/32`;
 SCM/FTP basic authentication stays off.
 
+### Adding one existing guest (021)
+
+[onboard-guest.ps1](onboard-guest.ps1) is the narrow add-one-user path for
+[021 onboarding](../../planning/021-emma-onboarding.md), including individually
+approved friends later. It requires PowerShell **7.4+**, the existing Azure CLI
+and sufficient Graph app-assignment/user-read and ARM auth/settings permissions.
+It does not sign in, invite users, grant operator roles or run the broader
+`directory.ps1` reconciliation. This preparation is not authorization to run
+its cloud modes.
+
+Confirm the invitation/account separately. Use the existing enabled non-admin
+**Guest object ID in this tenant**, not an email address or home-account ID.
+No prior manual edit to `guestUserIds` is necessary.
+
+```powershell
+$guestObjectId = '<confirmed-guest-object-id>'
+
+# Offline plan only; reads local config, changes nothing.
+.\infra\application\onboard-guest.ps1 -GuestUserId $guestObjectId
+
+# After cloud-read approval: inspect guest, assignment and current allowlists.
+.\infra\application\onboard-guest.ps1 -GuestUserId $guestObjectId -Cloud
+
+# After review/apply approval: one confirmation, then add access and read it back.
+.\infra\application\onboard-guest.ps1 -GuestUserId $guestObjectId -Cloud -Apply
+```
+
+Apply adds only a missing default enterprise-app assignment and the guest ID to
+Easy Auth/backend admission, retaining all other configured users and settings.
+It saves the ID into the selected config **after** successful readback, without
+staging it. `-WhatIf` with `-Cloud -Apply` reads/previews but does not apply or
+save. Default mode never calls Azure; `-Cloud` without `-Apply` is read-only
+(the ARM app-settings read uses a POST `/list` operation).
+
+Backend settings changes may recycle the worker; no code publication is needed.
+Existing registration, consent, eight-hour sessions, capacity, service identities
+and data roles are not changed. Unexpected identities/policy drift stop rather
+than silently repairing unrelated access. Already-complete reruns make no live
+writes. Changes are not a cross-service transaction: on failure, inspect all
+three admission layers and config before explicitly rerunning; there is no
+automatic rollback/retry. Do not edit access/config concurrently.
+
+The [tester guide](../../docs/getting-started.md) is the editable source for the
+email-friendly PDF. Regenerate locally with installed Edge and PowerShell 7:
+
+```powershell
+.\docs\export-guide.ps1
+```
+
+Output: `docs\.artifacts\Collage-studio-getting-started.pdf` (ignored). Export uses
+local Markdown/inline styling, an isolated disposable browser profile and a
+blocked-network proxy; no site sign-in, model call or package installation.
+Review the draft before sending it.
+
 ### Sign-in consent versus user admission
 
 The approved production consent policy is **one organizational consent grant

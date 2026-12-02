@@ -11,4 +11,5 @@ __pycache__/
 infra/proofs/**/node_modules/
 infra/application/node_modules/
 infra/application/.artifacts/
+docs/.artifacts/
 /photos/*.png

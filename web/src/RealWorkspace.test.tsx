@@ -45,6 +45,22 @@ function selectedSnapshot() {
 }
 
 describe('real conversational workspace', () => {
+  it('jumps to Current collage without changing the saved layout or unsent message', async () => {
+    await open(conversation({ baseline: { proposal_id: 'P002' }, messages: history() }))
+    const current = screen.getByRole('region', { name: 'Current collage' })
+    const scroll = vi.fn()
+    current.scrollIntoView = scroll
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Make photo 2 larger' } })
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'View current collage' }))
+
+    expect(current).toHaveFocus()
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start', behavior: 'instant' })
+    expect(screen.getByLabelText('Your message')).toHaveValue('Make photo 2 larger')
+    expect(within(current).getByAltText('Proposal P002')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps failed thumbnails explicit and opens the full preview only on request', async () => {
     await open(conversation({ baseline: { proposal_id: 'P002' }, messages: history() }))
     const button = screen.getByRole('button', { name: 'View collage P001' })

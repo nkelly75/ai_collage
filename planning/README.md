@@ -255,10 +255,35 @@ Functions/SWA publication followed successful offline checks.
 conversation, PNG download, idle-expiry renewal and guest-browser observations.
 No required checks or numbered 020 subphases remain open.
 
+[021: Emma's onboarding and a small invited pilot](021-emma-onboarding.md) is
+the only active phase: the guide/PDF is refreshed and the small mobile UI update
+is published and user-accepted; reusable add-one-guest tooling awaits review.
+Invitation, guest cloud preview/apply and Emma's normal-use feedback remain
+separately gated; see [results](021_results.md).
+
 Deferred [operator data inspection](020-authentication-and-deployment.md#deferred-operator-data-inspection)
 would support pilot diagnosis using container-scoped read-only access,
 tenant/object-ID-to-storage lookup and privacy-safe log correlation. It is
 future operational work, not authorization to grant access or inspect data now.
+
+## Branch checkpoints
+
+Recorded on 2026-12-02, before the pending mobile/onboarding housekeeping
+commit. These branches were sequential safety checkpoints, not independent
+workstreams:
+
+| Branch | Recorded checkpoint commit |
+|---|---|
+| `nkelly/web-local` | `d4778dd9af40c7cae6b67edee15a1d47463bd4f2` |
+| `nkelly/web-deploy` | `d9afcec752facfeaf7ac8a8872aa30a872cafe2f` |
+| `nkelly/web-perf` | `cb694ea34bb321eba9b4d95f5560ca38fe0499ba` |
+
+Ancestry was verified as `main` -> `web-local` -> `web-deploy` -> `web-perf`.
+The latest branch includes the earlier checkpoints; no intermediate merges
+are needed. Once pending work is committed, an approved history-preserving
+merge directly into `main` (fast-forward where possible) keeps these commits
+reachable after branch deletion. Merging and branch cleanup remain
+user-controlled; this record does not perform or authorize them.
 
 ## Planning records
 
@@ -308,6 +333,7 @@ and record 003 spans several feature increments.
 | [020c: Real application deployment](020c-real-application-deployment.md) | Complete and closed with explicit user acceptance and limitations; HTTP concurrency 16/one instance applied, models disabled at closeout. | [Results](020c_results.md); [operator guide](../infra/application/README.md). Image delays/503s remain accepted limitations; remaining hosted/session/access checks are uncompleted, not passes. |
 | [020d: Hosted model enablement](020d-hosted-model-enablement.md) | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. | [Results](020d_results.md); live mode enabled, zero agent inference calls. Historical limitations/diagnostics retained; subsequent image delivery is recorded in 020e. |
 | [020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) | Complete and closed with user acceptance on 2026-12-02. | [Results](020e_results.md); direct images/downloads, on-demand idle-expiry renewal and positive guest feedback in Brave. |
+| [021: Emma's onboarding and a small invited pilot](021-emma-onboarding.md) | Active: offline guide/PDF and reusable admission-helper drafts for review; no cloud execution authorized. | [Results](021_results.md); invitation/admission and user-led feedback follow separate approval. |
 
 Historical status statements, instructions, and budgets apply only to their
 recorded increments. They do not authorize new implementation, service calls,
@@ -359,11 +385,17 @@ The local development-owner namespace is not authentication.
 The former after-019 hosting sequence is complete through 020a-020e, within the
 recorded acceptance boundaries. No new phase or execution is implied by closure.
 
-Emma/pilot onboarding and the deferred read-only operator inspection runbook
-remain possible next work. Optional fresh-resource redeployment and additional
-evidence-led performance improvements need their own scope/approval; direct
-Blob delivery is already implemented, not an outstanding optimization.
-Richer editing and vision remain separate product directions.
+Emma's onboarding and user-led testing are tracked in
+[021](021-emma-onboarding.md), currently authorized for offline preparation
+only. Read-only operator data inspection could be an optional support task if
+her experience calls for it, not an onboarding prerequisite. Existing
+[inspection notes](020-authentication-and-deployment.md#deferred-operator-data-inspection)
+retain the separate access/inspection approval boundaries.
+
+[Long finger](LongFinger.md) captures the user's parked scaling, architectural
+refactor and feature ideas without making them active work. Optional
+fresh-resource redeployment also remains separately scoped; direct Blob delivery
+is already implemented, not an outstanding optimization.
 Historical unperformed checks and broader blueprint sign-off are not
 retroactively satisfied by bounded 020 closure.
 

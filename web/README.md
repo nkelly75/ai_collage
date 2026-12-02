@@ -231,9 +231,12 @@ main/guest isolation are 020c deployment acceptance, not mocked-browser results.
 Collage studio and navigation share one compact header with hosted **Sign out**;
 there is no explanatory storage/backend banner. The desktop workspace uses the available viewport height: the transcript
 scrolls inside its panel and Current collage shrinks to leave room for Send,
-downloads and photo labels. Narrow screens use stacked panels and ordinary
-page scrolling. Very short desktop windows also allow page scrolling rather
-than clipping those controls.
+downloads and photo labels. Below 992px, panels stack and vertical scrolling
+can pass from the transcript to the page at its boundary. **View current collage**
+beside the Conversation heading scrolls to and focuses the lower preview panel,
+without changing the editing baseline or unsent message. The shortcut is hidden
+on desktop, where transcript scrolling remains contained. Very short desktop
+windows also allow page scrolling rather than clipping those controls.
 
 ## Conversation recovery
 

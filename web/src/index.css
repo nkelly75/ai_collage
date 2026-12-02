@@ -111,6 +111,8 @@ a { color: #245c4d; }
 @media (max-width: 991px) {
   .workspace-grid { grid-template-columns: minmax(0, 1fr); }
   .conversation-panel { min-height: 580px; height: 75dvh; }
+  .conversation-panel > .panel-heading { flex-wrap: wrap; }
+  .message-list { overscroll-behavior-y: auto; }
   .preview-stage { flex: none; height: 420px; }
   .project-setup { grid-template-columns: minmax(0, 1fr); }
 }

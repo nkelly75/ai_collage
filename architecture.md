@@ -429,6 +429,11 @@ then uses standard Core Tools remote Linux build and a separately pinned
 application-local SWA CLI when explicitly authorized. Bicep declares separate
 host/auth/workload identities, host/application storage, gateway-only ingress,
 Easy Auth and configured model enablement. Session updates target only the auth child.
+The operator's `onboard-guest.ps1` has an offline default and explicitly gated
+cloud preview/apply modes. It adds one existing guest's default app assignment
+and Easy Auth/backend identities without directory bootstrap or republishing;
+live readback precedes saving the updated guest list in deployment configuration.
+It does not implement end-user invitations or self-service sharing.
 The focused delivery template owns exact-origin Blob CORS and the workload's
 account-scoped Storage Blob Delegator role; container data permissions stay scoped.
 Publishing supplies the exact Blob origin to the UI build and image/download CSP.

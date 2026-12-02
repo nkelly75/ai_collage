@@ -39,6 +39,10 @@ Working rules:
   still require separate approval.
 - No Git writes without explicit approval; preserve the user's staging,
   history, and branches.
+- Development branches may be sequential safety checkpoints rather than parallel
+  workstreams. Verify ancestry before an approved direct merge of the latest
+  branch into `main`; preserve recorded checkpoint commits when retiring branches.
+  See the [branch checkpoints](../planning/README.md#branch-checkpoints).
 - Run application code/tests offline unless separately authorized. Do not run
   Foundry experiments or access cloud services implicitly. Preserve original
   photos and pre-existing archived project data.

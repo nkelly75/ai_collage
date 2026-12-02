@@ -97,6 +97,7 @@ if a[:2] == ["role","assignment"]:
         host_principal:[(base+"Microsoft.Storage/storageAccounts/"+config["hostStorageName"],"b7e6dc6d-f1e8-4753-8033-0f276bb0955b"),
             (outputs["insightsId"],"3913510d-42f4-4e42-8a64-420c390055eb")],
         workload_principal:[(outputs["dataStorageId"]+"/blobServices/default/containers/"+config["container"],"ba92f5b4-2d11-453d-a403-e96b0029c9fe"),
+            (outputs["dataStorageId"],"db58b8e5-c6ad-4a2a-8342-4190687cbf4a"),
             (config["foundryResourceId"],"5e0bd9bd-7b93-4f28-af87-19fc36ad61bd")],auth_principal:[]}
     finish([dict(scope=scope,roleDefinitionId="/roles/"+role) for scope,role in grants[principal]])
 if a[:2] == ["account","show"]:
@@ -115,7 +116,8 @@ if a[0] != "rest": raise AssertionError(a)
 method = a[a.index("--method")+1]
 url = a[a.index("--url")+1]
 body = json.loads(Path(a[a.index("--body")+1][1:]).read_text()) if "--body" in a else None
-if os.environ.get("FAIL_URL") and os.environ["FAIL_URL"] in url:
+if os.environ.get("FAIL_URL") and os.environ["FAIL_URL"] in url and (
+    not os.environ.get("FAIL_METHOD") or method == os.environ["FAIL_METHOD"]):
     print("simulated failure",file=sys.stderr); sys.exit(9)
 if url.startswith("https://management.azure.com"):
     path=url.split("https://management.azure.com")[1].split("?")[0]
@@ -128,8 +130,10 @@ if url.startswith("https://management.azure.com"):
             scmIpSecurityRestrictionsUseMain=False,scmIpSecurityRestrictionsDefaultAction="Deny",
             scmIpSecurityRestrictions=[dict(priority=100,action="Allow",ipAddress=config["publisherIpv4Cidr"])])))
     if path.endswith("/config/authsettingsV2"):
+        if method=="PUT":
+            s["auth"]=body["properties"]; finish(body)
         expiration="00:30:00" if os.environ.get("SESSION_MINUTES")=="30" else "08:00:00"
-        finish(dict(properties=dict(platform=dict(enabled=True),globalValidation=dict(requireAuthentication=True,
+        auth=dict(platform=dict(enabled=True),globalValidation=dict(requireAuthentication=True,
             unauthenticatedClientAction="Return401",excludedPaths=[]),
             login=dict(cookieExpiration=dict(convention="FixedTime",timeToExpiration=expiration),
                 allowedExternalRedirectUrls=["https://"+outputs["gatewayHost"]+"/"],
@@ -139,7 +143,8 @@ if url.startswith("https://management.azure.com"):
                 clientSecretSettingName="OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID",
                 openIdIssuer=f"https://login.microsoftonline.com/{config['tenantId']}/v2.0"),
                 validation=dict(allowedAudiences=[client_id],defaultAuthorizationPolicy=dict(allowedPrincipals=dict(identities=approved))),
-                login=dict(loginParameters=["scope=openid profile email"]))))))
+                login=dict(loginParameters=["scope=openid profile email"]))))
+        finish(dict(properties=s.get("auth",auth)))
     if path==outputs["appId"]:
         finish(dict(properties=dict(functionAppConfig=dict(runtime=dict(name="python",version="3.12"),
             scaleAndConcurrency=dict(instanceMemoryMB=2048,maximumInstanceCount=1,alwaysReady=[],triggers=dict(http=dict(
@@ -149,6 +154,11 @@ if url.startswith("https://management.azure.com"):
     if path==host_id: finish(dict(properties=dict(clientId=host_client,principalId=host_principal)))
     if path==outputs["authIdentityId"]: finish(dict(properties=dict(clientId=auth_client,principalId=auth_principal)))
     if path==outputs["workloadIdentityId"]: finish(dict(properties=dict(clientId=workload_client,principalId=workload_principal)))
+    if path==outputs["dataStorageId"]+"/blobServices/default":
+        finish(dict(properties=dict(cors=dict(corsRules=[dict(
+            allowedOrigins=["https://"+outputs["gatewayHost"]],allowedMethods=["GET","HEAD"],
+            allowedHeaders=[],exposedHeaders=["Content-Type","Content-Length","x-ms-request-id"],
+            maxAgeInSeconds=600)]))))
     if "/Microsoft.Storage/storageAccounts/" in path:
         finish(dict(properties=dict(allowSharedKeyAccess=False,allowBlobPublicAccess=False,supportsHttpsTrafficOnly=True,minimumTlsVersion="TLS1_2")))
     if "/basicPublishingCredentialsPolicies/" in path: finish(dict(properties=dict(allow=False)))
@@ -173,8 +183,10 @@ if url.startswith("https://management.azure.com"):
     if path==config["foundryResourceId"]: finish(dict(id=path,name="nkfoundry26"))
     raise AssertionError((method,url,body))
 if "/users/" in url:
-    if "directoryRole" in url: finish(dict(value=[]))
-    finish(dict(id=url.split("/users/")[1].split("?")[0],userType="Guest",accountEnabled=True))
+    if "directoryRole" in url:
+        finish(dict(value=[dict(id="admin")] if os.environ.get("GUEST_ADMIN") else []))
+    finish(dict(id=url.split("/users/")[1].split("?")[0],
+        userType=os.environ.get("GUEST_TYPE","Guest"),accountEnabled=not os.environ.get("GUEST_DISABLED")))
 if "/applications?" in url: finish(dict(value=[]))
 if url.endswith("/applications") and method == "POST":
     s["app"] = dict(id=app_id,appId=client_id,passwordCredentials=[],keyCredentials=[],**body)
@@ -317,6 +329,160 @@ def test_guest_assignment_removal_and_restore_are_separate_from_admission(target
 def initialize_directory(target, fake_cloud):
     result = run_ps(f"& '{APP / 'directory.ps1'}' -ConfigFile '{target[1]}' -Cloud -Confirm:$false", env=fake_cloud[0])
     assert result.returncode == 0, result.stderr + result.stdout
+
+
+@pytest.fixture
+def onboarding_cloud(target, fake_cloud):
+    initialize_directory(target, fake_cloud)
+    config = json.loads(target[1].read_text())
+    state = json.loads(fake_cloud[1].read_text())
+    approved = [config["mainUserId"]] + config["guestUserIds"]
+    state["settings"] = {
+        "AI_COLLAGE_MODE": "Hosted", "AI_COLLAGE_TENANT_ID": config["tenantId"],
+        "AI_COLLAGE_LIVE": "1" if config["liveModelsEnabled"] else "0",
+        "AI_COLLAGE_APPROVED_IDS": ",".join(approved), "UNRELATED_SETTING": "preserve-private-value",
+    }
+    state["auth"] = {
+        "platform": {"enabled": True},
+        "globalValidation": {"requireAuthentication": True, "unauthenticatedClientAction": "Return401"},
+        "login": {"cookieExpiration": {"convention": "FixedTime", "timeToExpiration": "08:00:00"},
+                  "tokenStore": {"enabled": False, "tokenRefreshExtensionHours": 0}},
+        "identityProviders": {"azureActiveDirectory": {
+            "registration": {"clientId": config["directory"]["clientId"],
+                             "openIdIssuer": f"https://login.microsoftonline.com/{config['tenantId']}/v2.0"},
+            "login": {"loginParameters": ["scope=openid profile email"]},
+            "validation": {"defaultAuthorizationPolicy": {"allowedPrincipals": {"identities": approved}}},
+        }},
+        "unrelatedPolicy": {"preserve": ["this", "too"]},
+    }
+    fake_cloud[1].write_text(json.dumps(state))
+    fake_cloud[2].write_text("")
+    return fake_cloud
+
+
+def onboarding_command(target):
+    return (f"& '{APP / 'onboard-guest.ps1'}' -ConfigFile '{target[1]}' "
+            "-GuestUserId '99999999-9999-9999-9999-999999999999'")
+
+
+def onboarding_writes(capture):
+    return [(args[args.index("--method") + 1], args[args.index("--url") + 1])
+            for args in calls(capture) if args[0] == "rest" and
+            args[args.index("--method") + 1] != "GET" and
+            "/config/appsettings/list?" not in args[args.index("--url") + 1]]
+
+
+def test_onboard_offline_preview_and_whatif_do_not_write(target, onboarding_cloud):
+    env, state, capture = onboarding_cloud
+    before = target[1].read_bytes()
+    command = onboarding_command(target)
+    assert run_ps(command, env=env).returncode == 0
+    assert calls(capture) == []
+    for options in (" -Cloud", " -Cloud -Apply -WhatIf"):
+        result = run_ps(command + options, env=env)
+        assert result.returncode == 0, result.stderr + result.stdout
+        assert onboarding_writes(capture) == []
+        assert target[1].read_bytes() == before
+    assert "preserve-private-value" not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("options", [
+    "-Apply",
+    "-GuestUserId 'not-an-id'",
+])
+def test_onboard_invalid_input_stops_before_cloud(target, onboarding_cloud, options):
+    env, state, capture = onboarding_cloud
+    command = (f"& '{APP / 'onboard-guest.ps1'}' -ConfigFile '{target[1]}' {options}"
+               if options.startswith("-GuestUserId") else onboarding_command(target) + " " + options)
+    result = run_ps(command, env=env)
+    assert result.returncode != 0
+    assert calls(capture) == []
+
+
+@pytest.mark.parametrize("variable,value", [
+    ("GUEST_TYPE", "Member"), ("GUEST_DISABLED", "1"), ("GUEST_ADMIN", "1"),
+    ("WRONG_TENANT", "ffffffff-ffff-ffff-ffff-ffffffffffff"),
+])
+def test_onboard_rejects_wrong_identity_without_writes(target, onboarding_cloud, variable, value):
+    env, state, capture = onboarding_cloud
+    env[variable] = value
+    before = target[1].read_bytes()
+    result = run_ps(onboarding_command(target) + " -Cloud -Apply -Confirm:$false", env=env)
+    assert result.returncode != 0
+    assert onboarding_writes(capture) == []
+    assert target[1].read_bytes() == before
+
+
+@pytest.mark.parametrize("layer", ["assignments", "auth", "settings", "session"])
+def test_onboard_stops_on_unexpected_existing_admission(target, onboarding_cloud, layer):
+    env, state_path, capture = onboarding_cloud
+    state = json.loads(state_path.read_text())
+    unexpected = "77777777-7777-7777-7777-777777777777"
+    if layer == "assignments":
+        state[layer][0]["principalId"] = unexpected
+    elif layer == "auth":
+        state[layer]["identityProviders"]["azureActiveDirectory"]["validation"][
+            "defaultAuthorizationPolicy"]["allowedPrincipals"]["identities"].append(unexpected)
+    elif layer == "session":
+        state["auth"]["login"]["cookieExpiration"]["timeToExpiration"] = "00:30:00"
+    else:
+        state[layer]["AI_COLLAGE_APPROVED_IDS"] += "," + unexpected
+    state_path.write_text(json.dumps(state))
+    before = target[1].read_bytes()
+    result = run_ps(onboarding_command(target) + " -Cloud -Apply -Confirm:$false", env=env)
+    assert result.returncode != 0
+    assert "Unexpected" in result.stderr
+    assert onboarding_writes(capture) == []
+    assert target[1].read_bytes() == before
+
+
+def test_onboard_adds_one_guest_preserves_policy_and_is_idempotent(target, onboarding_cloud):
+    env, state_path, capture = onboarding_cloud
+    before_config = json.loads(target[1].read_text())
+    before = json.loads(state_path.read_text())
+    command = onboarding_command(target) + " -Cloud -Apply -Confirm:$false"
+    result = run_ps(command, env=env)
+    assert result.returncode == 0, result.stderr + result.stdout
+    after_config = json.loads(target[1].read_text())
+    guest = "99999999-9999-9999-9999-999999999999"
+    assert after_config == dict(before_config, guestUserIds=before_config["guestUserIds"] + [guest])
+    after = json.loads(state_path.read_text())
+    approved = [after_config["mainUserId"]] + after_config["guestUserIds"]
+    assert [a["principalId"] for a in after["assignments"]] == approved
+    assert after["settings"] == dict(before["settings"], AI_COLLAGE_APPROVED_IDS=",".join(approved))
+    before["auth"]["identityProviders"]["azureActiveDirectory"]["validation"][
+        "defaultAuthorizationPolicy"]["allowedPrincipals"]["identities"] = approved
+    assert after["auth"] == before["auth"]
+    assert after["app"] == before["app"] and after["fic"] == before["fic"]
+    writes = onboarding_writes(capture)
+    assert len(writes) == 3
+    assert writes[0][0] == "POST" and writes[0][1].endswith("/appRoleAssignedTo")
+    assert writes[1][0] == "PUT" and "/config/authsettingsV2?" in writes[1][1]
+    assert writes[2][0] == "PUT" and "/config/appsettings?" in writes[2][1]
+    result = run_ps(command, env=env)
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert onboarding_writes(capture) == writes
+    assert json.loads(state_path.read_text()) == after
+
+
+def test_onboard_partial_failure_stops_without_retry_and_can_resume(target, onboarding_cloud):
+    env, state_path, capture = onboarding_cloud
+    before = target[1].read_bytes()
+    env.update(FAIL_URL="/config/appsettings?", FAIL_METHOD="PUT")
+    command = onboarding_command(target) + " -Cloud -Apply -Confirm:$false"
+    result = run_ps(command, env=env)
+    assert result.returncode != 0
+    assert "Live access may be partial" in result.stderr
+    assert target[1].read_bytes() == before
+    assert len(onboarding_writes(capture)) == 3
+    env.pop("FAIL_URL")
+    env.pop("FAIL_METHOD")
+    result = run_ps(command, env=env)
+    assert result.returncode == 0, result.stderr + result.stdout
+    writes = onboarding_writes(capture)
+    assert len(writes) == 4 and writes[-1][0] == "PUT" and "/config/appsettings?" in writes[-1][1]
+    assert len(json.loads(state_path.read_text())["assignments"]) == 3
+    assert len(json.loads(target[1].read_text())["guestUserIds"]) == 2
 
 
 @pytest.mark.parametrize("live", [False, True])
