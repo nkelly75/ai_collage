@@ -198,6 +198,11 @@ Two-worker experiments are excluded. The separately authorized
 Entra cleanup and actual Azure group absence. The separately authorized
 `infra\proofs\020a` source removal is complete; historical results and external
 evidence remain preserved. Production tooling lives under `infra\application`.
+The source was removed in
+[`dd1a10c`](https://github.com/nkelly75/ai_collage/commit/dd1a10c2bc8bdf098a3446b45ccc91682ff15ab6);
+the last retaining commit is
+[`c10e542`](https://github.com/nkelly75/ai_collage/tree/c10e542750cc13f32483f6cc5caf458a884cc8fc/infra/proofs/020a),
+which can be used to browse the retired proof package.
 Git staging and commits remain user-controlled.
 [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md)
 is **complete and closed with explicit user acceptance** following offline
