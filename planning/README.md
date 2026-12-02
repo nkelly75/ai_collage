@@ -268,7 +268,7 @@ future operational work, not authorization to grant access or inspect data now.
 
 ## Branch checkpoints
 
-Recorded on 2026-12-02, before the pending mobile/onboarding housekeeping
+Recorded on 2026-12-02, before the final mobile/onboarding housekeeping
 commit. These branches were sequential safety checkpoints, not independent
 workstreams:
 
@@ -279,11 +279,16 @@ workstreams:
 | `nkelly/web-perf` | `cb694ea34bb321eba9b4d95f5560ca38fe0499ba` |
 
 Ancestry was verified as `main` -> `web-local` -> `web-deploy` -> `web-perf`.
-The latest branch includes the earlier checkpoints; no intermediate merges
-are needed. Once pending work is committed, an approved history-preserving
-merge directly into `main` (fast-forward where possible) keeps these commits
-reachable after branch deletion. Merging and branch cleanup remain
-user-controlled; this record does not perform or authorize them.
+The final mobile/onboarding work was committed and pushed on `nkelly/web-perf`
+as `a67e9048fb9258633baf3d8040a5a2524f5fca81`. On 2026-12-02, the user
+fast-forwarded local `main` directly to that commit, retaining all earlier
+checkpoint commits without intermediate merges.
+
+Before this documentation update, the working tree was clean and local `main`,
+`nkelly/web-perf` and `origin/nkelly/web-perf` matched; local `main` was 23 commits
+ahead of `origin/main`. Pushing `main` and deleting checkpoint branches remain
+pending and user-controlled. The historical hashes above remain reachable
+through `main`; this documentation follow-up does not change those checkpoints.
 
 ## Planning records
 
