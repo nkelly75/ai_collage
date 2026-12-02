@@ -1,7 +1,0 @@
-:root { font: 16px system-ui, sans-serif; color-scheme: light dark; }
-main { max-width: 65rem; margin: 2rem auto; padding: 1rem; }
-section { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
-button { padding: .6rem; cursor: pointer; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-img { width: 128px; height: 128px; image-rendering: pixelated; }
-output { display: block; font-weight: bold; }

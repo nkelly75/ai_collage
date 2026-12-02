@@ -13,8 +13,10 @@ complete and user-accepted; see [019c results](../planning/019c_results.md).
 For the separately scoped real hosted application, use the
 [application operator guide](application/README.md). Its configuration, Bicep,
 packaging and focused scripts are prepared offline; deployment still requires
-separate approval. The accepted [020a proof](proofs/020a/README.md) remains
-separate, unchanged evidence. The sections below describe development storage.
+separate approval. The accepted
+[020a proof results](../planning/020a_results.md) remain preserved; its cloud
+resources and source tooling have been retired. The sections below describe
+development storage.
 
 ## Scope and security
 

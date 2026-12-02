@@ -10,9 +10,13 @@ is complete; [gate 3 execution](020a_results.md#latest-gate-3-browser-results-20
 has deployed/finalized the gateway and passed automated boundaries using the
 pinned, proof-local official SWA CLI. Main/guest browser results and the repaired
 60-second request are recorded; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof)
-records the user's successful closure and unchanged retention cutoff.
-Two-worker experiments are excluded; reusable test UI belongs under
-`infra\proofs\020a`. Real-application integration/deployment subsequently
+records the user's successful closure and original retention cutoff.
+The separately authorized [cloud retirement](020a_results.md#cloud-retirement-2026-12-02)
+has verified Entra cleanup and actual Azure group absence. The separately
+authorized proof source removal is complete; results and external evidence
+remain preserved. Two-worker experiments were excluded. The former
+`infra\proofs\020a` package is retired, not current deployment tooling.
+Real-application integration/deployment subsequently
 completed through 020b and [020c](020c-real-application-deployment.md).
 020c is user-accepted and closed with limitations at HTTP concurrency 16/one
 instance; models were disabled at closeout. [020d](020d-hosted-model-enablement.md)
@@ -105,7 +109,7 @@ authorized by recording this strategy.
 | [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Adapt the real API/UI for verified request identities, admission, owner-scoped storage, session UX, CSRF protection and hosted bypass rejection. Preserve explicit local/offline development. | Original scope complete and user-accepted; subsequent authorized guest-array/logging afterthoughts prepared offline for review; [results](020b_results.md). Session lifetime/removal enforcement and hosted acceptance remain 020c. |
 | [020c: Real application deployment](020c-real-application-deployment.md) | Create `ai-collage-prod` using Bicep, thin PowerShell wrappers and committed non-secret configuration; configure the permanent Entra registration, managed identities, storage, gateway and publishing. | Complete and closed with explicit user acceptance and limitations; concurrency 16/one instance applied and read back, models disabled. [Results](020c_results.md) record accepted image delays/503s and uncompleted hosted/session/access checks without claiming passes; [operator guide](../infra/application/README.md). |
 | [020d: Hosted model enablement and user-led acceptance](020d-hosted-model-enablement.md) | Persistently enable the existing main/guest hosted collage workflow; user tests generation, refinement, history, downloads and reopen. | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. [Results](020d_results.md); live mode remains enabled, zero agent inference calls. Emma/pilot onboarding and parent-020 closeout remain separately scoped work. |
-| 020e: Optional operational/performance follow-up | Address problems demonstrated by hosted use; revisit short-lived SAS direct-to-storage photo/thumbnail delivery after model-enabled functionality; optionally prove a clean redeployment. | Separately scoped, evidence-driven work; no SAS delivery or UI queue/retry machinery implemented by 020c closeout. Not an automatic prerequisite for using the application or closing the initial rollout, and does not reopen 019. Fresh-resource deletion/redeployment requires explicit scope and approval. |
+| [020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) | Reliability-first direct delivery of project photos, thumbnails, previews and PNG downloads using ten-minute, read-only user-delegation SAS URLs with automatic renewal. | Draft for review; scope/lifetime trade-offs agreed, implementation and hosted execution not yet approved. New branch preferred; focused offline checks then user-led main/guest acceptance, without an automated browser/benchmark campaign. Zero agent inference; general tuning and clean redeployment remain outside this phase. |
 
 A successful isolated proof is not acceptance of the full application and does
 not authorize the next stage. Record unresolved findings; change the hosting or

@@ -12,12 +12,12 @@ finalization and automated negative checks have succeeded. See
 [gate 3 execution](020a_results.md#latest-gate-3-browser-results-2026-11-30).
 Main/guest browser results and the successful repaired 60-second request are
 recorded; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof)
-records explicit successful closure on 2026-11-30. Retention will be discussed
-before the unchanged earliest cutoff, 2026-12-01 10:26 UTC.
-Two-worker experiments are excluded.
-Real-application integration remains separately gated.
-Necessary Python/npm dependency work for the
-remaining proof steps is separately approved as described below.
+records explicit successful closure on 2026-11-30. The subsequently authorized
+[cloud and source retirement](020a_results.md#cloud-retirement-2026-12-02)
+completed on 2026-12-02. Two-worker experiments were excluded.
+The sections below preserve the historical execution brief, not current
+commands or authorization to recreate the proof. Real-application work has its
+own briefs and tooling.
 
 The [020 parent](020-authentication-and-deployment.md) owns phase status,
 approval and the main-account/non-admin-guest/Emma sequence.
@@ -333,7 +333,7 @@ No result or allowance is fabricated before execution.
 
 ### Authoring implementation notes
 
-The isolated package's [README](../infra/proofs/020a/README.md) owns exact
+The retired isolated package's README (`infra\proofs\020a\README.md`) held exact
 commands, target/manifest/evidence examples and browser instructions.
 Verification uses management readback and explicit browser observations;
 no Application Insights/workspace pair is needed for this package.

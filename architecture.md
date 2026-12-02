@@ -13,13 +13,10 @@ its hosted proof is separate from application deployment. The real API/UI
 implement Local/Hosted admission, owner-scoped persistence and session-loss
 behavior. Application tooling deploys and reads back Azure ingress, permissions
 and session policy; hosted observations and limitations belong in the planning
-results. Separate [020a proof tooling](infra/proofs/020a/README.md)
-contains synthetic Functions/UI and guarded infrastructure scripts, not a
-second collage implementation. It imports no collage packages and connects
-neither to application data nor Foundry; deployment remains user-triggered.
-Its static proof UI is published with a proof-local, package-pinned official
-SWA CLI; this tooling is not an application dependency. Separate
-[application tooling](infra/application/README.md) prepares/publishes the real
+results. The isolated synthetic 020a proof tooling and cloud resources have
+been [retired](planning/020a_results.md#cloud-retirement-2026-12-02); its
+historical results and external evidence remain preserved.
+[Application tooling](infra/application/README.md) prepares/publishes the real
 packages and declares/reads back application infrastructure and configuration.
 
 ## Packages and adapters

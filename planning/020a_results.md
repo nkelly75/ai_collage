@@ -10,14 +10,71 @@ and guest expiry succeeded. The guest 60-second fixture initially returned
 JSON 503; its confirmed worker-marker defect was repaired and the main-account
 delay-only retest succeeded at 16:32 UTC. The user explicitly closed gate 3 as
 successful at 16:37 UTC; the original failed attempts and limitations are retained.
-The bounded technical proof is successful. Resource-retention follow-up remains
-open; real-application integration/deployment is not authorized by this closeout.
-The proof now uses a pinned, proof-local official SWA CLI.
+The bounded technical proof is successful. The separately approved
+[cloud retirement](#cloud-retirement-2026-12-02) is complete, and the proof
+source has been retired;
+real-application integration/deployment is not authorized by this closeout.
+The proof used a pinned, proof-local official SWA CLI.
 Two-worker experiments are explicitly excluded.
 
 See the [brief](020a-hosting-and-authentication-proof.md),
 [020 parent](020-authentication-and-deployment.md) and
 [living design](../auth-deploy.md) for scope and approval boundaries.
+
+## Cloud retirement: 2026-12-02
+
+The user initially authorized Azure and Entra cleanup using the existing proof
+records and guarded teardown tooling, then separately authorized final
+verification, documentation closeout and proof source removal. Git commits
+remain outside this operation.
+
+The existing target and manifest identify run
+`66b3e2e2-ca23-4592-9128-d52f8097caf8` and resource group
+`ai-collage-proof-020a-7c9e2a4f80b1`. A fresh `PreviewTeardown` passed the exact
+group/resource ownership checks and the recorded registration, service
+principal, federated credential and assignment checks. No broad tenant or
+subscription inventory was needed, and no retention approval was renewed.
+
+**Entra cleanup is verified.** `DirectoryCleanup` removed the two proof-only
+user assignments, the Easy Auth federated credential, service principal and
+registration. Subsequent application/service-principal queries returned no
+active objects; the recorded guest OIDC consent grant returned HTTP 404.
+Standard directory deletion was used, without purging recycle-bin objects.
+
+**Azure deletion is verified.** `Teardown` requested deletion of the exact
+proof group at 09:05:21 UTC. The bounded wait and 09:21:57 UTC readback still
+found `Deleting`, with only the owned Front Door profile and endpoint remaining.
+After the user observed their disappearance, the original read-only
+`PreviewTeardown` succeeded at **09:39:46 UTC**, confirmed actual group absence
+and recorded `teardownVerified: true` in the original manifest. The historical
+owned-ID list printed by the preview is not a list of remaining resources.
+No deletion was retried.
+
+The existing guest remains enabled, and its production enterprise-application
+assignment remains present. The distinct production registration and service
+principal remain present; `ai-collage-prod` reports `Succeeded`. There were no
+production, development, Foundry, guest-account or application-data mutations,
+application probes or model calls. This preservation check is not a new
+authenticated production workflow test.
+
+The original accepted evidence, counters, approvals/expiries, run identity and
+package hash were compared with the pre-cleanup snapshot and are unchanged.
+Session evidence: `020a-manifest-before-cloud-retirement-20261202.json`,
+`020a-retirement-preview-20261202.txt`,
+`020a-retirement-directory-verification-20261202.json`,
+`020a-retirement-latest-status-20261202.json`,
+`020a-retirement-final-preview-20261202.txt` and
+`020a-retirement-final-verification-20261202.json`. The original live
+manifest also records the individual cleanup operations. Earlier observations,
+limitations and historical retention decisions below remain unchanged.
+
+**Proof source retirement:** the user-authorized removal covers the 33 tracked
+files under `infra\proofs\020a` and its disposable local tooling directories.
+Current documentation points to retained results or the real application
+tooling instead. Historical source paths/commands below describe the retired
+package, not an available operator workflow. External manifests/evidence,
+production and development tooling, archived data and original photos are
+preserved. No staging, commit, push or branch change was performed.
 
 ## Latest gate 3 browser results: 2026-11-30
 
@@ -464,7 +521,7 @@ or explicit acquisition approval. It was not found on PATH or in the standard
 local `.swa\deploy` cache; this is
 not a claim about every filesystem location. The missing-client guard stops
 before any paid gate 3 provisioning. No native tool was downloaded silently.
-The [package walkthrough](../infra/proofs/020a/README.md#short-browser-walkthrough)
+The historical package walkthrough (`infra\proofs\020a\README.md`)
 plans two sign-ins and 28 API requests, including one delay and one refresh;
 these have **not** been reserved or executed. Composed live compatibility and
 the user's final go/change/stop decision remain pending.
@@ -514,7 +571,7 @@ Existing tools were inspected locally without Azure commands:
 | Node | 24.22.3; no npm installation. |
 | PowerShell | 7.7.0. |
 
-The isolated [package](../infra/proofs/020a/README.md) contains 30 files:
+The isolated package (`infra\proofs\020a\README.md`) initially contained 30 files:
 Bicep resources for all three gates, guarded PowerShell lifecycle/Entra/
 publishing/cleanup actions, synthetic Functions and native-cookie static UI,
 external target/evidence examples, focused tests and an offline-only default
@@ -801,8 +858,9 @@ publish, size increase, acceptance or later gate followed.
 
 Both manual retries have recovered after earlier platform 503s, supporting
 a transient startup/stabilization hypothesis without establishing its cause.
-Read-only inspection of [the HTTP adapter](../infra/proofs/020a/functions/function_app.py)
-and [fixture handler](../infra/proofs/020a/functions/fixtures.py) confirms that
+Read-only inspection of the historical HTTP adapter
+(`infra\proofs\020a\functions\function_app.py`) and fixture handler
+(`infra\proofs\020a\functions\fixtures.py`) confirmed that
 health, identity and data use the same `proof/{fixture}` function and shared
 handler. Missing identity is rejected immediately without a downstream service
 call. The observed HTML 503 is not the fixture's own rejection response shape.

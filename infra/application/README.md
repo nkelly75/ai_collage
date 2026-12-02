@@ -1,7 +1,8 @@
 # Real application deployment
 
 The 020c application package uses the existing API, shared Python source and
-React UI. It is separate from the retained `..\proofs\020a` experiment and
+React UI. It is separate from the
+[retired 020a experiment](../../planning/020a_results.md#cloud-retirement-2026-12-02) and
 `..\deploy.ps1` development-storage deployment.
 
 **Checkpoint 1 is offline preparation only.** Cloud discovery, what-if,

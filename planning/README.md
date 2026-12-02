@@ -193,9 +193,12 @@ pinned, proof-local official SWA CLI. Main/guest results include the successful
 repaired 60-second request; the user explicitly
 [closed gate 3 successfully](020a_results.md#gate-3-closeout-user-accepted-successful-proof)
 with documented limitations.
-Test UI code belongs under `infra\proofs\020a`; two-worker experiments are
-excluded. Retention follow-up remains open before the unchanged earliest cutoff,
-2026-12-01 10:26 UTC; real-application integration remains separately gated.
+Two-worker experiments are excluded. The separately authorized
+[cloud retirement](020a_results.md#cloud-retirement-2026-12-02) has verified
+Entra cleanup and actual Azure group absence. The separately authorized
+`infra\proofs\020a` source removal is complete; historical results and external
+evidence remain preserved. Production tooling lives under `infra\application`.
+Git staging and commits remain user-controlled.
 [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md)
 is **complete and closed with explicit user acceptance** following offline
 verification and successful user-led model-free local smoke; see
@@ -236,6 +239,11 @@ desktop viewport budget and makes diagnostic controls URL-opt-in. It is
 implemented and published to SWA with static asset identity verified;
 authenticated user smoke/visual acceptance remain tracked there.
 020e performance work remains separate.
+
+[020e: Direct Blob image delivery](020e-direct-blob-image-delivery.md) is a
+draft specification: reliability-first direct image/download reads, ten-minute
+read-only URLs and automatic renewal. Scope and lifetime trade-offs are agreed;
+implementation and hosted execution are not yet approved.
 
 Deferred [operator data inspection](020-authentication-and-deployment.md#deferred-operator-data-inspection)
 would support pilot diagnosis using container-scoped read-only access,
