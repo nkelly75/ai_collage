@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Alert, Button, Container, Modal } from 'react-bootstrap'
 import { accessEvents, admitBrowserAccess, clearBrowserAccess, ApiError, isHosted, request, sessionIdentity } from './api'
@@ -6,6 +6,11 @@ import { SessionContext } from './sessionContext'
 
 interface SessionInfo { mode: 'Local' | 'Hosted'; identity: string }
 const logoutUrl = '/.auth/logout?post_logout_redirect_uri=%2F'
+
+export function SessionSignOut() {
+  const { hosted, requestSignOut } = useContext(SessionContext)
+  return hosted ? <Button size="sm" variant="outline-secondary" onClick={requestSignOut}>Sign out</Button> : null
+}
 
 export function SessionBoundary({ children }: { children: ReactNode }) {
   const hosted = isHosted()
@@ -62,11 +67,9 @@ export function SessionBoundary({ children }: { children: ReactNode }) {
             : <Button onClick={() => { setError(''); setAttempt((value) => value + 1) }}>Check access again</Button>}
       </>}
   </Container>
-  return <SessionContext.Provider value={{ hosted, reportUnfinished }}>
-    {hosted && <div className="container-fluid pt-2 text-end">
-      <Button size="sm" variant="outline-secondary" onClick={() => unfinished ? setConfirm(true) : logout()}>Sign out</Button>
-    </div>}
-    <div key={session.identity}>{children}</div>
+  return <SessionContext.Provider value={{ hosted, reportUnfinished,
+    requestSignOut: () => unfinished ? setConfirm(true) : logout() }}>
+    <Fragment key={session.identity}>{children}</Fragment>
     <Modal show={confirm} onHide={() => setConfirm(false)} aria-labelledby="sign-out-title">
       <Modal.Header closeButton><Modal.Title id="sign-out-title">Sign out?</Modal.Title></Modal.Header>
       <Modal.Body>Signing out discards unsent text and unsubmitted photos. Saved work remains safe.

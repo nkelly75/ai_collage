@@ -92,8 +92,13 @@ full images for the history list.
 
 ### Built-in load diagnostics
 
-**Load diagnostics** at the bottom of the page provides **Download diagnostics**,
-including on access/error screens. Recording starts before React/session startup.
+Diagnostic controls are hidden normally. Open the app with `?diagnostics=1`
+(or append `&diagnostics=1` to an existing query) before reproducing a problem.
+The fixed **Load diagnostics** button opens a dialog with **Download diagnostics**,
+including on access/error screens, without adding a row to the page.
+The opt-in lasts for this loaded page through in-app navigation, even when the
+query disappears; it is not a saved browser preference or an authorization gate.
+Recording starts before React/session startup whether controls are visible or not.
 The bounded, in-memory report retains the latest 300 events for this document:
 safe navigation categories, API start/headers/body completion/failure (including
 timeouts/aborts), native image attachment/load/error and browser resource timings.
@@ -110,11 +115,13 @@ Unsupported observers are reported; unavailable resource status/timings do
 not prove server success or absence of a request. Image attachment state can
 show immediate decoded reuse without implying another network load.
 
-For a fresh-load problem, refresh **Projects**, open the saved project once,
+For a fresh-load problem, enable the controls on **Projects** as above, open the saved project once,
 wait for success/failure, then download the report before refreshing again.
 Share that file and the observed result for correlation with server logs.
-No Console script, browser prototype patch or diagnostic query parameter is
-needed.
+Loading an edited URL starts a fresh page and discards the previous memory
+buffer; it cannot recover diagnostics from an earlier page. After a full sign-in
+redirect, add the flag again before reproducing. No Console script, code/config
+change or browser prototype patch is needed.
 
 ### Normal workflows
 
@@ -201,7 +208,8 @@ upload, interpretation, generation or selection replay. Local keeps its
 sign-in-free workflow. Real routing, session lifetime/refresh/removal and
 main/guest isolation are 020c deployment acceptance, not mocked-browser results.
 
-The desktop workspace uses the available viewport height: the transcript
+Collage studio and navigation share one compact header with hosted **Sign out**;
+there is no explanatory storage/backend banner. The desktop workspace uses the available viewport height: the transcript
 scrolls inside its panel and Current collage shrinks to leave room for Send,
 downloads and photo labels. Narrow screens use stacked panels and ordinary
 page scrolling. Very short desktop windows also allow page scrolling rather

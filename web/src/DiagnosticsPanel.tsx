@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Button } from 'react-bootstrap'
+import { Button, Modal } from 'react-bootstrap'
 import { diagnosticsSnapshot } from './diagnostics'
 
 export function DiagnosticsPanel() {
+  const [enabled] = useState(() => new URLSearchParams(location.search).get('diagnostics') === '1')
+  const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const download = () => {
     setError('')
@@ -22,11 +24,21 @@ export function DiagnosticsPanel() {
       }
     }
   }
-  return <details className="container-fluid py-2">
-    <summary>Load diagnostics</summary>
-    <p>Recent request and image timings are kept only in this page, not sent anywhere automatically.
-      The report omits private URLs, account/project identifiers, photo contents and credentials.</p>
-    <Button size="sm" variant="outline-secondary" onClick={download}>Download diagnostics</Button>
-    {error && <p role="alert">{error}</p>}
-  </details>
+  if (!enabled) return null
+  return <>
+    <Button className="diagnostics-toggle" size="sm" variant="outline-secondary"
+      onClick={() => setOpen(true)}>Load diagnostics</Button>
+    <Modal show={open} onHide={() => setOpen(false)} aria-labelledby="diagnostics-title">
+      <Modal.Header closeButton><Modal.Title id="diagnostics-title">Load diagnostics</Modal.Title></Modal.Header>
+      <Modal.Body>
+        <p>Recent request and image timings are kept only in this page, not sent anywhere automatically.
+          The report omits private URLs, account/project identifiers, photo contents and credentials.</p>
+        {error && <p role="alert">{error}</p>}
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="outline-secondary" onClick={() => setOpen(false)}>Close</Button>
+        <Button onClick={download}>Download diagnostics</Button>
+      </Modal.Footer>
+    </Modal>
+  </>
 }

@@ -230,6 +230,13 @@ again, accepting session handling as good enough for now; see the
 [results](020d_results.md#natural-session-expiry-and-sign-in-user-observation-2026-12-02).
 This is normal-use evidence, not a measured expiry-boundary or revocation test.
 
+The separately approved [UI cleanup before 020e](020_ui_cleanup_results.md)
+removes the explanatory banner, consolidates hosted Sign out, restores the
+desktop viewport budget and makes diagnostic controls URL-opt-in. It is
+implemented and published to SWA with static asset identity verified;
+authenticated user smoke/visual acceptance remain tracked there.
+020e performance work remains separate.
+
 Deferred [operator data inspection](020-authentication-and-deployment.md#deferred-operator-data-inspection)
 would support pilot diagnosis using container-scoped read-only access,
 tenant/object-ID-to-storage lookup and privacy-safe log correlation. It is

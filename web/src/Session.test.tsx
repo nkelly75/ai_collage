@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { admitBrowserAccess, clearBrowserAccess } from './api'
-import { SessionBoundary } from './Session'
+import { SessionBoundary, SessionSignOut } from './Session'
 import { useUnfinishedWork } from './sessionContext'
 import { conversation, json, operation, requestId, transcript } from './test/conversation'
 
@@ -15,7 +15,7 @@ const detail = {
 const session = () => json({ mode: 'Hosted', identity })
 function Unfinished({ value }: { value: boolean }) {
   useUnfinishedWork(value)
-  return <p>Private workspace</p>
+  return <><p>Private workspace</p><SessionSignOut /></>
 }
 
 beforeEach(() => {
@@ -162,5 +162,13 @@ describe('hosted application session', () => {
     expect(await screen.findByText('No saved projects yet.')).toBeVisible()
     expect(screen.queryByText('private-a')).not.toBeInTheDocument()
     expect(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.headers).toEqual({ 'X-Collage-Identity': 'u-' + 'b'.repeat(64) })
+  })
+
+  it('keeps sign out in the application header without the explanatory banner', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(session()).mockResolvedValueOnce(json({ projects: [] }))
+    render(<App />)
+    const signOut = await screen.findByRole('button', { name: 'Sign out' })
+    expect(signOut.closest('header')).toHaveClass('app-header')
+    expect(screen.queryByText(/Private project storage|Conversations use the backend/)).not.toBeInTheDocument()
   })
 })

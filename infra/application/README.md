@@ -388,18 +388,10 @@ These logs help distinguish gateway failures from application failures; they
 neither prevent platform 503s nor guarantee an application event when Python
 was never reached. Local opt-in JSONL request metrics remain separate.
 
-For initial-load failures, use the page's **Load diagnostics > Download
-diagnostics** after one ordinary fresh Projects/project opening, without Console
-scripts or changing the image URLs. The report includes the page's UTC origin,
-relative API/navigation/image/resource times and available fetch correlation
-IDs. It stays in this document's bounded memory until explicitly downloaded;
-there is no new telemetry endpoint or automatic browser upload.
-
-Keep the current browser and Python diagnostics available through 020d rather
-than removing them at the phase boundary. Any later hiding/disabling, especially
-of visible UI controls, must be reversible and configuration-driven so diagnosis
-can be restored without reimplementing it. Those controls are not implemented
-yet; current visibility, collection bounds and privacy behavior are unchanged.
+For initial-load failures, capture the browser report using the
+[web diagnostics guide](../../web/README.md#built-in-load-diagnostics).
+It documents the normally hidden controls, URL opt-in and capture lifecycle.
+Browser collection and Python diagnostics remain available after 020d.
 
 Correlate the narrow UTC window with `AppTraces` and Front Door records.
 For fetches, match `X-Collage-Request-Id`/`X-Azure-Ref` when present. Native image

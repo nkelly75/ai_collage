@@ -3,7 +3,29 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { DiagnosticsPanel } from './DiagnosticsPanel'
 import { clearDiagnostics, diagnosticsSnapshot, installDiagnostics, recordDiagnostic, responseDiagnostic } from './diagnostics'
 
-beforeEach(() => clearDiagnostics())
+beforeEach(() => {
+  clearDiagnostics()
+  history.replaceState(null, '', '/')
+})
+
+it.each(['', '?diagnostics=0', '?diagnostics=true'])('hides controls by default or without the exact flag (%s)', (query) => {
+  history.replaceState(null, '', '/' + query)
+  render(<DiagnosticsPanel />)
+  expect(screen.queryByRole('button', { name: 'Load diagnostics' })).not.toBeInTheDocument()
+  recordDiagnostic({ event: 'navigation', view: 'workspace' })
+  expect(diagnosticsSnapshot().events.at(-1)?.event).toBe('navigation')
+})
+
+it('retains the page opt-in through navigation and closes the overlay', async () => {
+  history.replaceState(null, '', '/?diagnostics=1')
+  const view = render(<DiagnosticsPanel />)
+  history.pushState(null, '', '/projects/trip')
+  view.rerender(<DiagnosticsPanel />)
+  fireEvent.click(screen.getByRole('button', { name: 'Load diagnostics' }))
+  expect(screen.getByRole('dialog')).toBeVisible()
+  fireEvent.click(screen.getByLabelText('Close', { selector: 'button' }))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
 
 it('bounds the page-only report and clears previous access history', () => {
   for (let index = 0; index < 305; ++index) recordDiagnostic({ event: 'request_started', route: 'detail', request: index })
@@ -61,6 +83,7 @@ it('observes native image and resource failures without changing URLs or making 
 })
 
 it('offers a user-triggered JSON download, not automatic upload', () => {
+  history.replaceState(null, '', '/projects/trip?diagnostics=1')
   const create = vi.fn(() => 'blob:diagnostics')
   const revoke = vi.fn()
   const OriginalURL = URL

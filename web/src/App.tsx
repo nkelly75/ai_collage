@@ -8,8 +8,7 @@ import { projectIdError } from './projects'
 import type { Project } from './projects'
 import { RealWorkspace } from './RealWorkspace'
 import { Setup } from './Setup'
-import { SessionBoundary } from './Session'
-import { useHostedSession } from './sessionContext'
+import { SessionBoundary, SessionSignOut } from './Session'
 import { diagnosticView } from './diagnostics'
 
 function Projects() {
@@ -74,7 +73,6 @@ export default function App() {
 }
 
 function PrivateApp() {
-  const hosted = useHostedSession()
   const path = usePath()
   const [uncertainId, setUncertainId] = useState('')
   const id = path.startsWith('/projects/') ? path.slice('/projects/'.length) : ''
@@ -90,11 +88,9 @@ function PrivateApp() {
       <nav aria-label="Main navigation">
         <Link href="/" aria-current={path === '/' ? 'page' : undefined}>Projects</Link>
         <Link href="/new" aria-current={path === '/new' ? 'page' : undefined}>New project</Link>
+        <SessionSignOut />
       </nav>
     </header>
-    <div className="storage-notice">
-      {hosted ? 'Private project storage.' : 'Local development.'} Conversations use the backend; original photos are rendered without AI image regeneration.
-    </div>
     <main id="main">
       {uncertainId && <Alert variant="warning" role="alert" dismissible onClose={() => setUncertainId('')}>
         Creation of {uncertainId} may have finished after you left setup.{' '}

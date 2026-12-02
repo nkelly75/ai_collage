@@ -24,7 +24,7 @@ a { color: #245c4d; }
 .app-header nav { display: flex; align-items: center; gap: 1.25rem; font-size: .85rem; }
 .app-header nav a { text-decoration: none; }
 .app-header nav a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: .3rem; }
-.storage-notice { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem 1rem; background: #e9eee7; border-radius: .35rem; padding: .4rem .65rem; font-size: .75rem; color: #3e5548; }
+.diagnostics-toggle { position: fixed; top: .65rem; left: 50%; transform: translateX(-50%); z-index: 1030; background: var(--bs-body-bg); }
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .85rem 0; }
 .page-heading h1 { font-size: 1.35rem; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
 .page-heading .btn { font-size: .85rem; }
@@ -99,7 +99,7 @@ a { color: #245c4d; }
 
 @media (min-width: 992px) {
   .project-shell { display: flex; flex-direction: column; height: 100dvh; }
-  .project-shell > .app-header, .project-shell > .storage-notice, .workspace-heading { flex-shrink: 0; }
+  .project-shell > .app-header, .workspace-heading { flex-shrink: 0; }
   .project-shell > main, .project-shell .workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .workspace-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .workspace-grid .preview-stage { min-height: 0; }
@@ -115,6 +115,7 @@ a { color: #245c4d; }
   .project-setup { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 575px) {
+  .diagnostics-toggle { top: .4rem; left: auto; right: .65rem; transform: none; }
   .app-shell { padding: 0 .65rem .75rem; }
   .app-header { flex-wrap: wrap; gap: .4rem; padding: .6rem 0; }
   .app-header nav { gap: .8rem; width: 100%; justify-content: space-between; }

@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect } from 'react'
 
-export const SessionContext = createContext({ hosted: false, reportUnfinished: (_value: boolean) => {} })
+export const SessionContext = createContext({
+  hosted: false,
+  reportUnfinished: (_value: boolean) => {},
+  requestSignOut: () => {},
+})
 
 export function useUnfinishedWork(value: boolean) {
   const { reportUnfinished } = useContext(SessionContext)
