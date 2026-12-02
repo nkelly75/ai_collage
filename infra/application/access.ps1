@@ -17,7 +17,8 @@ Assert-CloudTarget $config
 $outputs = Get-AppDeployment $config
 $url = "https://management.azure.com$($outputs.appId)/config/appsettings"
 $settings = Invoke-AppRest $config POST "$url/list?api-version=2022-03-01" -Sensitive
-if ($settings.properties.AI_COLLAGE_MODE -cne 'Hosted' -or $settings.properties.AI_COLLAGE_LIVE -cne '0') {
+$expectedLive = if ($config.liveModelsEnabled) { '1' } else { '0' }
+if ($settings.properties.AI_COLLAGE_MODE -cne 'Hosted' -or $settings.properties.AI_COLLAGE_LIVE -cne $expectedLive) {
     throw 'Unexpected execution configuration; no admission update.'
 }
 $ids = (@($config.mainUserId) + @($config.guestUserIds | Where-Object { -not $ExcludeGuest -or $_ -ne $GuestUserId })) -join ','

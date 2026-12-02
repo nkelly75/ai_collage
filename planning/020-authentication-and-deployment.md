@@ -15,8 +15,15 @@ Two-worker experiments are excluded; reusable test UI belongs under
 `infra\proofs\020a`. Real-application integration/deployment subsequently
 completed through 020b and [020c](020c-real-application-deployment.md).
 020c is user-accepted and closed with limitations at HTTP concurrency 16/one
-instance; models remain disabled. The parent phase is not complete: 020d
-model-enabled workflows and pilot acceptance need separate scope and approval.
+instance; models were disabled at closeout. [020d](020d-hosted-model-enablement.md)
+is complete and closed with explicit user acceptance on 2026-12-02 following
+main/guest hosted testing; live mode remains enabled. The parent phase is not
+complete; broader pilot work remains separate.
+Session handling is **user-accepted as good enough for now** following natural
+expiry and easy sign-in again on 2026-12-02; see the
+[observation](020d_results.md#natural-session-expiry-and-sign-in-user-observation-2026-12-02).
+This is normal-use evidence, not a measured eight-hour boundary or guest-removal
+revocation test; historical unperformed checks are not retroactively passes.
 
 ## Goal and prerequisites
 
@@ -97,7 +104,7 @@ authorized by recording this strategy.
 | [020a: Isolated hosting/authentication proof](020a-hosting-and-authentication-proof.md) | Minimal static page and Functions API establish compatible hosting, gateway cookie/authentication flow, admission, trusted ingress, API/image/download behavior and bounded request duration. | All three gates user-accepted as a successful bounded proof with documented limitations; [gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof). Retention follow-up remains open; no two-worker experiments. |
 | [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Adapt the real API/UI for verified request identities, admission, owner-scoped storage, session UX, CSRF protection and hosted bypass rejection. Preserve explicit local/offline development. | Original scope complete and user-accepted; subsequent authorized guest-array/logging afterthoughts prepared offline for review; [results](020b_results.md). Session lifetime/removal enforcement and hosted acceptance remain 020c. |
 | [020c: Real application deployment](020c-real-application-deployment.md) | Create `ai-collage-prod` using Bicep, thin PowerShell wrappers and committed non-secret configuration; configure the permanent Entra registration, managed identities, storage, gateway and publishing. | Complete and closed with explicit user acceptance and limitations; concurrency 16/one instance applied and read back, models disabled. [Results](020c_results.md) record accepted image delays/503s and uncompleted hosted/session/access checks without claiming passes; [operator guide](../infra/application/README.md). |
-| 020d: Hosted collage workflow and pilot acceptance | Exercise bounded real conversations, generation, history, downloads and recovery under the hosted workload. | Complete when main and guest workflows are accepted, followed by Emma's intended experience and explicit parent-020 closeout against agreed criteria. Live/model allowances and the pilot require separate scope and approval. |
+| [020d: Hosted model enablement and user-led acceptance](020d-hosted-model-enablement.md) | Persistently enable the existing main/guest hosted collage workflow; user tests generation, refinement, history, downloads and reopen. | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. [Results](020d_results.md); live mode remains enabled, zero agent inference calls. Emma/pilot onboarding and parent-020 closeout remain separately scoped work. |
 | 020e: Optional operational/performance follow-up | Address problems demonstrated by hosted use; revisit short-lived SAS direct-to-storage photo/thumbnail delivery after model-enabled functionality; optionally prove a clean redeployment. | Separately scoped, evidence-driven work; no SAS delivery or UI queue/retry machinery implemented by 020c closeout. Not an automatic prerequisite for using the application or closing the initial rollout, and does not reopen 019. Fresh-resource deletion/redeployment requires explicit scope and approval. |
 
 A successful isolated proof is not acceptance of the full application and does
@@ -110,6 +117,44 @@ controls remain future work, not part of the current deployment preparation.
 The user committed the 020b planning work and switched to `nkelly/web-deploy`
 before authorizing implementation. This tracker does not authorize Git changes.
 Proof-resource housekeeping is tracked separately by the user.
+
+## Deferred operator data inspection
+
+Candidate 020e operational follow-up for supporting initial testers such as
+Emma; not a prerequisite for 020d acceptance. Application users must remain
+isolated, while an explicitly authorized operator may inspect saved data
+alongside logs to diagnose a reported problem.
+
+- **Access:** consider `Storage Blob Data Reader` for the operator identity,
+  scoped only to the `collage` container in `stclgnk75proddata`. Resource/Entra
+  ownership alone does not grant Entra-authenticated Blob data access. This
+  would permit reading all users' data in that container, not editing/deleting
+  it; it must not change application admission or enable storage keys.
+- **Locate a user:** use canonical lowercase tenant and object IDs. For a guest,
+  use the guest object's ID in this application's tenant, not a home-account
+  ID or email. The current owner key is `u-` plus the lowercase SHA-256 hex
+  digest of the ASCII string
+  `ai-collage-owner-v1:<tenant-id>:<object-id>`; see `api\access.py`.
+- **Locate authoritative records:** under `web-v4/users/<owner-key>/`, start
+  with `published/<project-id>.json`. Follow its references to the saved
+  project, conversation/proposal/request records, photos and previews. Do not
+  assume the newest `candidates/<project-id>/...` folder is published/current;
+  intermediate or abandoned candidates are not authoritative.
+- **Correlate evidence:** combine those records with the tester's actions,
+  timestamps, route categories and request IDs from browser diagnostics and
+  application logs. Current logs deliberately omit user/project IDs, so a
+  tenant/object ID locates storage but is not a direct log-search key. Preserve
+  that privacy boundary rather than adding identities, prompts or photo data
+  to logs implicitly.
+- **Later deliverable:** document a read-only operator runbook with a small
+  local identity-to-prefix helper if useful. Keep inspection separate from
+  running application commands that could write state or dispatch inference.
+
+This records a future plan only. No operator data-access role, helper or
+runbook has been provisioned by this discussion. Separately approve the
+identity/scope before granting access and the target/data scope before live
+inspection. Preserve original photos, saved projects and archives; do not
+broaden guest access or grant the operator write permissions by default.
 
 ## Proof boundary and testing sequence
 

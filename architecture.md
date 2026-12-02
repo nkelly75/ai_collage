@@ -8,18 +8,19 @@ collage implementations.
 This describes the current code, not a deployment plan. The
 [planning index](planning/README.md) tracks approval gates and implementation
 status; the [README](README.md) is the usage entry point.
-The proposed authentication/hosting design lives in [auth-deploy.md](auth-deploy.md);
+The authentication/hosting design lives in [auth-deploy.md](auth-deploy.md);
 its hosted proof is separate from application deployment. The real API/UI
 implement Local/Hosted admission, owner-scoped persistence and session-loss
-behavior, verified offline; Azure ingress, permissions and session enforcement
-remain a 020c gate. Separate [020a proof tooling](infra/proofs/020a/README.md)
+behavior. Application tooling deploys and reads back Azure ingress, permissions
+and session policy; hosted observations and limitations belong in the planning
+results. Separate [020a proof tooling](infra/proofs/020a/README.md)
 contains synthetic Functions/UI and guarded infrastructure scripts, not a
 second collage implementation. It imports no collage packages and connects
 neither to application data nor Foundry; deployment remains user-triggered.
 Its static proof UI is published with a proof-local, package-pinned official
 SWA CLI; this tooling is not an application dependency. Separate
-[application tooling](infra/application/README.md) prepares the real packages
-and infrastructure declarations; it has not deployed the application.
+[application tooling](infra/application/README.md) prepares/publishes the real
+packages and declares/reads back application infrastructure and configuration.
 
 ## Packages and adapters
 
@@ -154,6 +155,11 @@ work. This consumes Easy Auth's protected principal, not a browser-selected
 identity or custom JWT implementation; trusted ingress must be enforced in Azure.
 An expected identity in a request header or native asset query is only an
 account-change rejection guard, never authority to select an owner.
+The directory tooling's explicit consent operation uses one app-specific
+organizational `openid profile email` grant. That sign-in consent is separate
+from enterprise-app assignment and the platform/backend admission lists:
+future guests still require explicit admission, but not another grant for the
+same identity scopes. No downstream Graph data permissions are included.
 
 `ProjectStore`, private preparation, Local/Blob publication, lists, locks,
 leases, conversations and assets share that request's owner. Project metadata
@@ -162,6 +168,12 @@ rejected and older data is not migrated. CLI/local development retain `local-dev
 Hosted Blob and model credentials use only the explicit managed identity,
 without developer credential fallback. Local model credentials remain unchanged;
 all model work retains its existing opt-in and durable dispatch guards.
+The application tooling's required boolean `liveModelsEnabled` is the single
+desired-state source for hosted `AI_COLLAGE_LIVE`. Bicep, readback and
+configuration-update guards agree on `"1"`/`"0"`. Operators can narrowly update
+that setting without package publication; the existing conversation snapshot's
+`live_enabled` controls the UI. Setting readback does not establish successful
+inference, and disabling new dispatch does not cancel already dispatched work.
 
 The local launcher keeps Local as its default. Explicit `-StorageBackend Blob`
 supplies the recorded development target and stable `web-dev` namespace;

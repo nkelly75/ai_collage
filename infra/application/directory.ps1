@@ -50,7 +50,10 @@ foreach ($id in $config.guestUserIds) {
         throw 'Existing enabled non-admin guests required; no invitation or role changes performed.'
     }
 }
-if (-not $PSCmdlet.ShouldProcess($name, 'Configure permanent registration/assignments (or requested guest removal)')) { return }
+if ($GrantIdentityConsent) {
+    Write-Host 'Includes organizational consent for this application only: openid profile email. User assignment remains required.'
+}
+if (-not $PSCmdlet.ShouldProcess($name, 'Configure permanent registration/assignments (and organizational identity consent if requested)')) { return }
 
 if (-not $config.directory.applicationObjectId) {
     if ($RemoveGuestAssignment) { throw 'Cannot remove assignment before registration exists.' }
@@ -135,16 +138,31 @@ if ($GrantIdentityConsent) {
     $resources = @(Read-Pages "$graph/servicePrincipals?`$filter=appId eq '00000003-0000-0000-c000-000000000000'")
     if ($resources.Count -ne 1) { throw 'Cannot uniquely resolve Microsoft Graph service principal for identity consent.' }
     $grants = @(Read-Pages "$graph/oauth2PermissionGrants?`$filter=clientId eq '$($sp.id)'")
-    if (@($grants | Where-Object { $_.consentType -ne 'Principal' -or $_.principalId -notin $approvedUserIds -or
-        $_.resourceId -ne $resources[0].id -or @($_.scope.Split(' ') | Where-Object { $_ -notin @('openid','profile','email') }).Count }).Count) {
-        throw 'Unexpected consent scope/principal; no automatic broadening.'
+    foreach ($grant in $grants) {
+        $validPrincipal = ($grant.consentType -eq 'Principal' -and $grant.principalId -in $approvedUserIds) -or
+            ($grant.consentType -eq 'AllPrincipals' -and $null -eq $grant.principalId)
+        if (-not $validPrincipal -or $grant.resourceId -ne $resources[0].id -or
+            [string]::IsNullOrWhiteSpace($grant.scope) -or
+            @($grant.scope -split '\s+' | Where-Object { $_ -and $_ -notin @('openid','profile','email') }).Count) {
+            throw 'Unexpected consent scope/principal; no automatic broadening.'
+        }
     }
-    foreach ($id in $approvedUserIds) {
-        $existing = @($grants | Where-Object principalId -eq $id)
-        if ($existing.Count -gt 1) { throw 'Ambiguous consent grant.' }
-        $body = @{ clientId = $sp.id; consentType = 'Principal'; principalId = $id; resourceId = $resources[0].id; scope = 'openid profile email' }
+    $existing = @($grants | Where-Object consentType -eq 'AllPrincipals')
+    if ($existing.Count -gt 1) { throw 'Ambiguous organizational consent grant.' }
+    $body = @{ clientId = $sp.id; consentType = 'AllPrincipals'; principalId = $null; resourceId = $resources[0].id; scope = 'openid profile email' }
+    $expectedScopes = 'email,openid,profile'
+    if (-not $existing.Count -or
+        (($existing[0].scope -split '\s+' | Where-Object { $_ } | Sort-Object -Unique) -join ',') -cne $expectedScopes) {
         if ($existing.Count) { $null = Invoke-AppRest $config PATCH "$graph/oauth2PermissionGrants/$($existing[0].id)" @{ scope = $body.scope } }
         else { $null = Invoke-AppRest $config POST "$graph/oauth2PermissionGrants" $body }
     }
+    $readback = @(Read-Pages "$graph/oauth2PermissionGrants?`$filter=clientId eq '$($sp.id)'" |
+        Where-Object consentType -eq 'AllPrincipals')
+    if ($readback.Count -ne 1 -or $null -ne $readback[0].principalId -or
+        $readback[0].clientId -ne $sp.id -or $readback[0].resourceId -ne $resources[0].id -or
+        (($readback[0].scope -split '\s+' | Where-Object { $_ } | Sort-Object -Unique) -join ',') -cne $expectedScopes) {
+        throw 'Organizational identity consent readback differs; inspect before retrying.'
+    }
+    Write-Host 'Organizational sign-in consent read back; user assignment and application admission remain required.'
 }
 Write-Host 'Directory setup complete. Record IDs are in the config, not staged. Review consent/readback before enabling ingress.'

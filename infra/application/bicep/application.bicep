@@ -186,7 +186,7 @@ resource settings 'Microsoft.Web/sites/config@2022-03-01' = {
     AI_COLLAGE_BLOB_CONTAINER: config.container
     AI_COLLAGE_BLOB_NAMESPACE: config.namespace
     AI_COLLAGE_DATA_DIR: '/tmp/ai-collage'
-    AI_COLLAGE_LIVE: '0'
+    AI_COLLAGE_LIVE: config.liveModelsEnabled ? '1' : '0'
     FUNCTIONS_REQUEST_BODY_SIZE_LIMIT: '167772160'
   }
 }

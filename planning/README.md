@@ -208,15 +208,32 @@ permissions and session-policy enforcement remain separately gated in 020c.
 is **complete and closed with explicit user acceptance and limitations**; see
 [results](020c_results.md) and the [operator guide](../infra/application/README.md).
 The real application is deployed with HTTP concurrency **16/one instance**,
-2048 MiB, no always-ready instances and models disabled. The user accepts
+2048 MiB and no always-ready instances; models were disabled at 020c closeout.
+The user accepts
 intermittent image delays/503s and unresolved overflow/admission behavior
 without another load-test campaign; 16 is not a proven overflow fix. Remaining
 hosted main/guest and temporary session/guest-removal checks were not completed
 and are not claimed as passes. Retain scoped diagnostics through 020d; later
-hiding/disabling must be reversible and configuration-driven. Model-enabled
-020d work needs separate scope and approval. Revisit short-lived SAS
+hiding/disabling must be reversible and configuration-driven. Revisit short-lived SAS
 direct-to-storage image delivery after model-enabled functionality, not UI
 queue/retry machinery or another hosting experiment now.
+
+[020d: Hosted model enablement and user-led acceptance](020d-hosted-model-enablement.md)
+is **complete and closed with explicit user acceptance on 2026-12-02**; see
+[results and closeout](020d_results.md#020d-closeout-user-accepted-hosted-workflows-2026-12-02).
+Main/guest hosted workflows and PNG download are user-confirmed. Live mode
+remains enabled; persistent configuration keeps future deployments aligned.
+Existing image-delivery limitations and diagnostics are retained. Emma/pilot
+onboarding and parent-020 closeout remain separate.
+On 2026-12-02 the user also observed natural session expiry and easy sign-in
+again, accepting session handling as good enough for now; see the
+[results](020d_results.md#natural-session-expiry-and-sign-in-user-observation-2026-12-02).
+This is normal-use evidence, not a measured expiry-boundary or revocation test.
+
+Deferred [operator data inspection](020-authentication-and-deployment.md#deferred-operator-data-inspection)
+would support pilot diagnosis using container-scoped read-only access,
+tenant/object-ID-to-storage lookup and privacy-safe log correlation. It is
+future operational work, not authorization to grant access or inspect data now.
 
 ## Planning records
 
@@ -260,10 +277,11 @@ and record 003 spans several feature increments.
 | [019c: Complete web persistence](019c-complete-web-persistence.md) | Complete and closed after offline/real-account verification and user acceptance. | [Results](019c_results.md); complete locally hosted web workflow with Blob persistence. |
 | [019d: Performance results](019d_results.md) | Complete and closed with user acceptance following offline/browser verification. | Preserved raw evidence, controlled transport reductions, real-photo thumbnails and production request observations. |
 | [019d: Measured reads and stored thumbnails](019d-measured-read-and-thumbnail-improvements.md) | Complete and closed with user acceptance. | Metadata-only snapshots, targeted image reads, bounded GETs and stored thumbnails; later optimization remains separate. |
-| [020: Authentication and deployment](020-authentication-and-deployment.md) | Parent tracker; 020a offline authoring complete. | [Living design](../auth-deploy.md); application integration and deployment remain gated. |
+| [020: Authentication and deployment](020-authentication-and-deployment.md) | Parent remains open; 020c closed with limitations, 020d complete and user-accepted. | [Living design](../auth-deploy.md); broader pilot remains separately scoped. |
 | [020a: Hosting and authentication proof](020a-hosting-and-authentication-proof.md) | All three gates user-accepted as a successful bounded proof with limitations; retention follow-up remains open. | [Gate 3 closeout](020a_results.md#gate-3-closeout-user-accepted-successful-proof); no two-worker experiments or automatic real-application deployment. |
 | [020b: Application authentication and ownership](020b-application-authentication-and-ownership.md) | Original scope complete and user-accepted; subsequent authorized guest-array/logging afterthoughts prepared offline for review. | [Results](020b_results.md); real API/UI admission, owner-scoped persistence and session/recovery UX, with hosted enforcement in 020c. |
-| [020c: Real application deployment](020c-real-application-deployment.md) | Complete and closed with explicit user acceptance and limitations; HTTP concurrency 16/one instance applied, models disabled. | [Results](020c_results.md); [operator guide](../infra/application/README.md). Image delays/503s remain accepted limitations; remaining hosted/session/access checks are uncompleted, not passes. 020d needs separate approval. |
+| [020c: Real application deployment](020c-real-application-deployment.md) | Complete and closed with explicit user acceptance and limitations; HTTP concurrency 16/one instance applied, models disabled at closeout. | [Results](020c_results.md); [operator guide](../infra/application/README.md). Image delays/503s remain accepted limitations; remaining hosted/session/access checks are uncompleted, not passes. |
+| [020d: Hosted model enablement](020d-hosted-model-enablement.md) | Complete and closed with explicit user acceptance on 2026-12-02; main/guest workflows and PNG download confirmed. | [Results](020d_results.md); live mode enabled, zero agent inference calls. Existing limitations/diagnostics retained; pilot/performance work remains separate. |
 
 Historical status statements, instructions, and budgets apply only to their
 recorded increments. They do not authorize new implementation, service calls,

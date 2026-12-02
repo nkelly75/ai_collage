@@ -15,6 +15,7 @@
   "namespace": "web-v4",
   "publisherIpv4Cidr": "86.45.13.23/32",
   "sessionMinutes": 480,
+  "liveModelsEnabled": true,
   "logRetentionDays": 4,
   "foundryResourceId": "/subscriptions/0c6a09a0-a933-49df-9b6b-b8f65440332f/resourceGroups/ai_nk_2026/providers/Microsoft.CognitiveServices/accounts/nkfoundry26",
   "foundryEndpoint": "https://nkfoundry26.openai.azure.com/openai/v1/",

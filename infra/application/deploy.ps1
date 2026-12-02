@@ -12,7 +12,7 @@ if ($Configure -and -not $config.directory.servicePrincipalId) { throw 'Configur
 if ($Apply -and -not $Cloud) { throw 'Apply requires explicit Cloud.' }
 Write-Host "Plan: $($config.resourceGroup), $($config.location)/$($config.staticLocation), prefix $($config.namePrefix)."
 Write-Host "Storage: $($config.hostStorageName), $($config.dataStorageName)/$($config.container)/$($config.namespace)."
-Write-Host "Functions: Python 3.12, 2048 MiB, max1/concurrency16. Sessions: 480 minutes. Models: disabled."
+Write-Host "Functions: Python 3.12, 2048 MiB, max1/concurrency16. Sessions: 480 minutes. Models: $(if ($config.liveModelsEnabled) { 'enabled' } else { 'disabled' })."
 Write-Host "Monitoring: Application Insights + Log Analytics + scrubbed Front Door access logs; target table retention $($config.logRetentionDays) days after ingestion."
 Write-Host "Only external grant: Cognitive Services OpenAI User at $($config.foundryResourceId)."
 $configured = [bool]$config.directory.servicePrincipalId

@@ -51,7 +51,7 @@ $expectedSettings = @{
     AI_COLLAGE_MANAGED_IDENTITY_CLIENT_ID=$workload.properties.clientId
     AI_COLLAGE_STORAGE_BACKEND='Blob'; AI_COLLAGE_BLOB_ACCOUNT_URL="https://$($config.dataStorageName).blob.core.windows.net"
     AI_COLLAGE_BLOB_CONTAINER=$config.container; AI_COLLAGE_BLOB_NAMESPACE=$config.namespace
-    AI_COLLAGE_LIVE='0'; AI_COLLAGE_DATA_DIR='/tmp/ai-collage'
+    AI_COLLAGE_LIVE=$(if ($config.liveModelsEnabled) { '1' } else { '0' }); AI_COLLAGE_DATA_DIR='/tmp/ai-collage'
     AzureWebJobsStorage__accountName=$config.hostStorageName; AzureWebJobsStorage__credential='managedidentity'
     AzureWebJobsStorage__clientId=$hostIdentity.properties.clientId
     OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID=$authIdentity.properties.clientId
@@ -142,7 +142,7 @@ foreach ($principal in $expectedRoles.Keys) {
     $actual = @($roles | ForEach-Object { "$($_.scope)|$($_.roleDefinitionId.Split('/')[-1])" } | Sort-Object)
     Require (($actual -join ',') -ieq (($expectedRoles[$principal] | Sort-Object) -join ',')) 'dedicated identity role inventory'
 }
-Write-Host "Configuration readback passed: Hosted/model-disabled, runtime, identities, storage, ingress and $SessionMinutes-minute policy."
+Write-Host "Configuration readback passed: Hosted, models $(if ($config.liveModelsEnabled) { 'enabled' } else { 'disabled' }), runtime, identities, storage, ingress and $SessionMinutes-minute policy."
 Write-Host "HTTP concurrency: $ExpectedHttpConcurrency; maximum one instance, 2048 MiB, no always-ready instances."
 Write-Host "Gateway: https://$($outputs.gatewayHost). This is configuration evidence, not browser/model acceptance."
 Write-Host "Monitoring bindings checked; run retention.ps1 after real ingestion to verify $($config.logRetentionDays)-day table retention, not the 30-day workspace bootstrap default."

@@ -79,7 +79,8 @@ settings=dict(AI_COLLAGE_MODE="Hosted",AI_COLLAGE_API_AUTHORITY=outputs["appHost
     AI_COLLAGE_MANAGED_IDENTITY_CLIENT_ID=workload_client,AI_COLLAGE_STORAGE_BACKEND="Blob",
     AI_COLLAGE_BLOB_ACCOUNT_URL=f"https://{config['dataStorageName']}.blob.core.windows.net",
     AI_COLLAGE_BLOB_CONTAINER=config["container"],AI_COLLAGE_BLOB_NAMESPACE=config["namespace"],
-    AI_COLLAGE_LIVE="0",AI_COLLAGE_DATA_DIR="/tmp/ai-collage",AzureWebJobsStorage__accountName=config["hostStorageName"],
+    AI_COLLAGE_LIVE=os.environ.get("LIVE_MODE","1" if config["liveModelsEnabled"] else "0"),
+    AI_COLLAGE_DATA_DIR="/tmp/ai-collage",AzureWebJobsStorage__accountName=config["hostStorageName"],
     AzureWebJobsStorage__credential="managedidentity",AzureWebJobsStorage__clientId=host_client,
     OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID=auth_client,FUNCTIONS_REQUEST_BODY_SIZE_LIMIT="167772160",
     APPLICATIONINSIGHTS_CONNECTION_STRING="InstrumentationKey=offline;IngestionEndpoint=https://offline.invalid/",
@@ -190,10 +191,13 @@ if "/servicePrincipals?" in url:
     finish(dict(value=[]))
 if "/oauth2PermissionGrants" in url:
     if method=="POST":
-        s.setdefault("consent",[]).append(dict(id=body["principalId"],**body)); finish(s["consent"][-1])
+        s.setdefault("consent",[]).append(dict(id=f"consent-{len(s.get('consent',[]))+1}",**body)); finish(s["consent"][-1])
     if method=="PATCH":
         grant=next(v for v in s["consent"] if v["id"]==url.split("/")[-1]); grant.update(body); finish(None)
-    finish(dict(value=s.get("consent",[])))
+    grants=s.get("consent",[])
+    if os.environ.get("BAD_CONSENT_READBACK"):
+        grants=[dict(g,scope="openid profile email User.Read") if g["consentType"]=="AllPrincipals" else g for g in grants]
+    finish(dict(value=grants))
 if url.endswith("/servicePrincipals") and method=="POST":
     s["sp"] = dict(id=sp_id,**body); finish(s["sp"])
 if "/servicePrincipals/"+sp_id in url:
@@ -225,6 +229,11 @@ def calls(capture):
     {"resourceGroup": "ai-collage-dev"},
     {"sessionMinutes": 5},
     {"sessionMinutes": "480"},
+    {"liveModelsEnabled": None},
+    {"liveModelsEnabled": 0},
+    {"liveModelsEnabled": 1},
+    {"liveModelsEnabled": "false"},
+    {"liveModelsEnabled": "true"},
     {"guestUserIds": ["not-a-uuid"]},
     {"guestUserIds": "61c338b8-81bf-4ccb-bc0d-027d7fb5c50b"},
     {"guestUserIds": ["61c338b8-81bf-4ccb-bc0d-027d7fb5c50b"] * 2},
@@ -237,6 +246,15 @@ def calls(capture):
 def test_invalid_config_fails_before_any_cloud_call(target, fake_cloud, change):
     config, path = target
     config.update(change)
+    path.write_text(json.dumps(config))
+    result = run_ps(f"& '{APP / 'deploy.ps1'}' -ConfigFile '{path}' -Cloud", env=fake_cloud[0])
+    assert result.returncode != 0
+    assert calls(fake_cloud[2]) == []
+
+
+def test_missing_live_flag_fails_before_any_cloud_call(target, fake_cloud):
+    config, path = target
+    del config["liveModelsEnabled"]
     path.write_text(json.dumps(config))
     result = run_ps(f"& '{APP / 'deploy.ps1'}' -ConfigFile '{path}' -Cloud", env=fake_cloud[0])
     assert result.returncode != 0
@@ -301,11 +319,32 @@ def initialize_directory(target, fake_cloud):
     assert result.returncode == 0, result.stderr + result.stdout
 
 
-def test_readback_checks_effective_runtime_identity_and_normal_policy(target, fake_cloud):
+@pytest.mark.parametrize("live", [False, True])
+def test_readback_checks_effective_runtime_identity_and_normal_policy(target, fake_cloud, live):
+    config, path = target
+    config["liveModelsEnabled"] = live
+    path.write_text(json.dumps(config))
     initialize_directory(target, fake_cloud)
     result = run_ps(f"& '{APP / 'readback.ps1'}' -ConfigFile '{target[1]}' -Cloud", env=fake_cloud[0])
     assert result.returncode == 0, result.stderr + result.stdout
     assert "configuration evidence" in result.stdout
+    assert f"models {'enabled' if live else 'disabled'}" in result.stdout
+
+
+@pytest.mark.parametrize("live", [False, True])
+@pytest.mark.parametrize("script", ["readback.ps1", "access.ps1"])
+def test_live_mode_mismatch_is_rejected_without_writes(target, fake_cloud, live, script):
+    config, path = target
+    config["liveModelsEnabled"] = live
+    path.write_text(json.dumps(config))
+    env, _, capture = fake_cloud
+    env.update(BOOTSTRAP="1", LIVE_MODE="0" if live else "1")
+    options = "-Confirm:$false" if script == "access.ps1" else "-Bootstrap"
+    result = run_ps(f"& '{APP / script}' -ConfigFile '{path}' -Cloud {options}", env=env)
+    assert result.returncode != 0
+    assert ("execution configuration" if script == "access.ps1" else "AI_COLLAGE_LIVE") in result.stderr
+    assert all(call[call.index("--method") + 1] in {"GET", "POST"}
+               for call in calls(capture) if call[0] == "rest")
 
 
 @pytest.mark.parametrize("actual,expected,succeeds", [
@@ -462,19 +501,81 @@ def test_session_override_only_deploys_auth_child_and_preserves_committed_defaul
     assert target[1].read_bytes() == before
 
 
-def test_backend_guest_removal_preserves_other_settings_and_restores(target, fake_cloud):
+@pytest.mark.parametrize("live", [False, True])
+def test_backend_guest_removal_preserves_other_settings_and_restores(target, fake_cloud, live):
+    config, path = target
+    config["liveModelsEnabled"] = live
+    path.write_text(json.dumps(config))
     command = f"& '{APP / 'access.ps1'}' -ConfigFile '{target[1]}' -Cloud -Confirm:$false"
     result = run_ps(command + f" -ExcludeGuest -GuestUserId '{target[0]['guestUserIds'][0]}'", env=fake_cloud[0])
     assert result.returncode == 0, result.stderr + result.stdout
     removed = json.loads(fake_cloud[1].read_text())["settings"]
     assert removed["AI_COLLAGE_APPROVED_IDS"] == target[0]["mainUserId"]
-    assert removed["AI_COLLAGE_LIVE"] == "0"
+    assert removed["AI_COLLAGE_LIVE"] == ("1" if live else "0")
     result = run_ps(command, env=fake_cloud[0])
     assert result.returncode == 0, result.stderr
     restored = json.loads(fake_cloud[1].read_text())["settings"]
     assert restored["AI_COLLAGE_APPROVED_IDS"] == ",".join([target[0]["mainUserId"]] + target[0]["guestUserIds"])
     assert {k:v for k,v in removed.items() if k != "AI_COLLAGE_APPROVED_IDS"} == {
         k:v for k,v in restored.items() if k != "AI_COLLAGE_APPROVED_IDS"}
+
+
+def test_organizational_consent_preserves_personal_grant_and_is_idempotent(target, fake_cloud):
+    initialize_directory(target, fake_cloud)
+    state = json.loads(fake_cloud[1].read_text())
+    personal = dict(id="main-consent", clientId=state["sp"]["id"], consentType="Principal",
+                    principalId=target[0]["mainUserId"],
+                    resourceId="88888888-8888-8888-8888-888888888888", scope=" openid profile email")
+    state["consent"] = [personal]
+    fake_cloud[1].write_text(json.dumps(state))
+    command = f"& '{APP / 'directory.ps1'}' -ConfigFile '{target[1]}' -Cloud -GrantIdentityConsent -Confirm:$false"
+    for _ in range(2):
+        result = run_ps(command, env=fake_cloud[0])
+        assert result.returncode == 0, result.stderr + result.stdout
+    after = json.loads(fake_cloud[1].read_text())
+    assert next(g for g in after["consent"] if g["consentType"] == "Principal") == personal
+    assert len(after["consent"]) == 2
+    organizational = next(g for g in after["consent"] if g["consentType"] == "AllPrincipals")
+    assert organizational["principalId"] is None
+    assert organizational["scope"] == "openid profile email"
+    assert after["assignments"] == state["assignments"]
+    assert after["sp"]["appRoleAssignmentRequired"] is True
+    writes = [c for c in calls(fake_cloud[2]) if c[0] == "rest"
+              and "/oauth2PermissionGrants" in c[c.index("--url") + 1]
+              and c[c.index("--method") + 1] != "GET"]
+    assert len(writes) == 1
+    assert writes[0][writes[0].index("--method") + 1] == "POST"
+
+
+@pytest.mark.parametrize("change", [
+    {"scope": "openid profile email User.Read"},
+    {"resourceId": "77777777-7777-7777-7777-777777777777"},
+    {"principalId": "77777777-7777-7777-7777-777777777777"},
+    {"consentType": "unexpected"},
+])
+def test_organizational_consent_rejects_unexpected_existing_grants(target, fake_cloud, change):
+    initialize_directory(target, fake_cloud)
+    state = json.loads(fake_cloud[1].read_text())
+    state["consent"] = [dict(id="existing", clientId=state["sp"]["id"], consentType="AllPrincipals",
+                             principalId=None, resourceId="88888888-8888-8888-8888-888888888888",
+                             scope="openid profile email") | change]
+    fake_cloud[1].write_text(json.dumps(state))
+    result = run_ps(f"& '{APP / 'directory.ps1'}' -ConfigFile '{target[1]}' -Cloud "
+                    "-GrantIdentityConsent -Confirm:$false", env=fake_cloud[0])
+    assert result.returncode != 0
+    assert "Unexpected consent" in result.stderr
+    assert not any(c[0] == "rest" and "/oauth2PermissionGrants" in c[c.index("--url") + 1]
+                   and c[c.index("--method") + 1] != "GET" for c in calls(fake_cloud[2]))
+
+
+def test_organizational_consent_readback_failure_does_not_retry(target, fake_cloud):
+    fake_cloud[0]["BAD_CONSENT_READBACK"] = "1"
+    result = run_ps(f"& '{APP / 'directory.ps1'}' -ConfigFile '{target[1]}' -Cloud "
+                    "-GrantIdentityConsent -Confirm:$false", env=fake_cloud[0])
+    assert result.returncode != 0
+    assert "readback differs" in result.stderr
+    assert sum(c[0] == "rest" and "/oauth2PermissionGrants" in c[c.index("--url") + 1]
+               and c[c.index("--method") + 1] == "POST" for c in calls(fake_cloud[2])) == 1
 
 
 @pytest.mark.parametrize("guests", [[], [
@@ -490,8 +591,10 @@ def test_guest_arrays_propagate_to_directory_consent_policy_and_targeted_removal
     state = json.loads(fake_cloud[1].read_text())
     approved = {config["mainUserId"], *guests}
     assert {row["principalId"] for row in state["assignments"]} == approved
-    assert {row["principalId"] for row in state["consent"]} == approved
-    assert all(row["consentType"] == "Principal" and row["scope"] == "openid profile email" for row in state["consent"])
+    assert len(state["consent"]) == 1
+    assert state["consent"][0]["principalId"] is None
+    assert state["consent"][0]["consentType"] == "AllPrincipals"
+    assert state["consent"][0]["scope"] == "openid profile email"
     result = run_ps(f"& '{APP / 'readback.ps1'}' -ConfigFile '{path}' -Cloud", env=fake_cloud[0])
     assert result.returncode == 0, result.stderr + result.stdout
     result = run_ps(f"& '{APP / 'session.ps1'}' -ConfigFile '{path}' -Cloud", env=fake_cloud[0])
@@ -545,10 +648,15 @@ def test_retention_does_not_create_absent_azure_diagnostics_or_claim_ingestion(t
     assert not any("PATCH" in call or "PUT" in call for call in calls(fake_cloud[2]))
 
 
-def test_offline_plan_and_default_cloud_preview_never_apply(target, fake_cloud):
+@pytest.mark.parametrize("live", [False, True])
+def test_offline_plan_and_default_cloud_preview_never_apply(target, fake_cloud, live):
+    config, path = target
+    config["liveModelsEnabled"] = live
+    path.write_text(json.dumps(config))
     command = f"& '{APP / 'deploy.ps1'}' -ConfigFile '{target[1]}'"
     result = run_ps(command, cwd=target[1].parent, env=fake_cloud[0])
     assert result.returncode == 0, result.stderr
+    assert f"Models: {'enabled' if live else 'disabled'}." in result.stdout
     assert calls(fake_cloud[2]) == []
     result = run_ps(command + " -Cloud", env=fake_cloud[0])
     assert result.returncode == 0, result.stderr + result.stdout
@@ -576,6 +684,9 @@ def test_bicep_compilation_keeps_session_update_child_only_and_bootstrap_closed(
     }
     assert site["properties"]["siteConfig"]["ipSecurityRestrictions"] == []
     assert site["properties"]["siteConfig"]["ipSecurityRestrictionsDefaultAction"] == "Deny"
+    appsettings = next(r for r in application["properties"]["template"]["resources"]
+                       if r["type"] == "Microsoft.Web/sites/config" and "'appsettings'" in r["name"])
+    assert appsettings["properties"]["AI_COLLAGE_LIVE"] == "[if(parameters('config').liveModelsEnabled, '1', '0')]"
 
 
 def test_package_includes_transitive_requirements_and_runtime_assets(tmp_path, fake_cloud):

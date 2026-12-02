@@ -8,12 +8,19 @@ React UI. It is separate from the retained `..\proofs\020a` experiment and
 provisioning, directory changes, publishing and HTTP checks require the
 corresponding 020c authorization. Commands below document the workflow;
 they are not permission to run it. See the results for actual authorized
-execution and deployed state. No model calls, Git writes, archive imports
-or resource deletion are included.
+execution and deployed state. These tools do not issue model calls. Enabling
+model dispatch is a separate, explicit 020d operation; Git writes, archive
+imports and resource deletion are not included.
 
 See the [brief](../../planning/020c-real-application-deployment.md) for scope and
 [results](../../planning/020c_results.md) for evidence and accepted limitations.
 020c is user-accepted and closed; this does not authorize model-enabled 020d work.
+The [020d brief](../../planning/020d-hosted-model-enablement.md) defines the
+separately approved enablement and user-led model testing.
+The [020d results](../../planning/020d_results.md) record enabled configuration
+readback with no agent inference and successful user-led main/guest workflows.
+020d is complete and closed with explicit user acceptance on 2026-12-02;
+live mode and existing diagnostics remain enabled/available.
 
 ## Configuration and prerequisites
 
@@ -32,6 +39,7 @@ Do not store secrets in this file.
 | `container`, `namespace` | Private application container `collage`, fresh owner-scoped `web-v4` namespace. Not the development account or an archive migration. |
 | `publisherIpv4Cidr` | One SCM publisher IPv4 `/32`. The user confirmed `86.45.13.23/32` for the 020c preflight. Reconfirm/update if the publishing connection changes. |
 | `sessionMinutes` | Normal fixed 480 minutes; temporary 30-minute testing is an explicit script argument, never a changed committed default. |
+| `liveModelsEnabled` | Required boolean, mapped to `AI_COLLAGE_LIVE="1"`/`"0"` by deployment and readback. The approved 020d production target is `true`. Configuration readback establishes the flag and identity bindings, not successful inference. |
 | `logRetentionDays` | Target analytics **and total** retention for materialized application/gateway tables; currently 4 days. Workspace bootstrap default remains 30 days; see monitoring below. |
 | `foundryResourceId`, `foundryEndpoint`, `modelDeployment` | Existing `ai_nk_2026/nkfoundry26`, `https://nkfoundry26.openai.azure.com/openai/v1/`, `gpt-5.4-mini`. The current provider already fixes this endpoint/deployment; validation rejects divergent configuration rather than implying a configurable second provider. |
 | `directory` | Initially null application object/client/enterprise-application IDs. `directory.ps1` records new non-secret IDs immediately and atomically after creation, without staging them. Later runs use and verify these IDs. |
@@ -58,7 +66,7 @@ npm --prefix .\infra\application ci --no-audit --no-fund
 Do not install global tools or alter Python environments implicitly.
 Deployment needs resource/deployment write permissions and permission to assign
 the listed scoped roles, including the existing Foundry account. Directory
-creation, approved-user assignment and optional individual identity consent
+creation, approved-user assignment and explicitly requested organizational identity consent
 need separate sufficient Entra permissions; Azure resource ownership alone
 does not establish them. No script registers providers or grants the operator
 a directory role. Existing provider registration and advertised SWA location
@@ -195,15 +203,91 @@ remain available only as explicit **read-only expectations** for historical/
 control inspection; they do not reopen the trial or authorize a rollback.
 No expectation override changes Azure or the declaration.
 
+### Model enablement and disabling again
+
+`liveModelsEnabled` in `prod.json` is the persistent desired state. Bicep,
+deployment messages, readback and admission-update guards use it; later
+deployment must not silently force models off. A conversation snapshot exposes
+the effective runtime state as `live_enabled`, which the existing UI uses to
+enable Send. No frontend rebuild is required for this flag.
+
+After explicit authorization, edit that boolean to the desired state and use
+the supported setting-only update below. Setting it to **false** uses the
+same path to disable new model dispatch; it does not cancel already dispatched
+inference or establish the outcome of an in-progress operation.
+
+```powershell
+. .\infra\application\Common.ps1
+$config = Read-AppConfig .\infra\application\prod.json
+Assert-CloudTarget $config
+$outputs = Get-AppDeployment $config
+$live = if ($config.liveModelsEnabled) { '1' } else { '0' }
+
+# Read only the current flag; never print the full application-settings response.
+$settings = Invoke-AppRest $config POST "https://management.azure.com$($outputs.appId)/config/appsettings/list?api-version=2022-03-01" -Sensitive
+Write-Host "Current AI_COLLAGE_LIVE=$($settings.properties.AI_COLLAGE_LIVE); desired=$live"
+
+# Only after reviewing/authorizing that transition. Suppress settings output.
+$null = Invoke-AppAz $config @('functionapp','config','appsettings','set',
+    '--resource-group',$config.resourceGroup,'--name',"$($config.namePrefix)-api",
+    '--settings',"AI_COLLAGE_LIVE=$live") -Sensitive
+.\infra\application\readback.ps1 -Cloud
+```
+
+Serialize operator settings updates. Capture protected configuration and
+other-setting fingerprints before/after an actual transition; the CLI merges
+this setting, but a concurrent update or unexpected difference must be surfaced,
+not silently accepted. If the command fails or times out, inspect the current
+flag and configuration before deciding whether another write is needed.
+Application-setting changes may recycle the worker; no full infrastructure
+deployment or application publication is required. Preserve capacity,
+authentication/session policy, ingress, identities, storage and diagnostics.
+
+Autopilot makes **zero inference calls** during 020d enablement. The user tests
+initial generation/refinement, history, PNG download and reopen under main and
+existing guest accounts, then gives sign-off. Leave enabled after successful
+readback unless the user directs otherwise. Do not treat role/setting readback
+as a live-model test or add a new call-budget ledger, queue or retry policy.
+
 Partial bootstrap remains network-closed. Final ingress requires both the
 Front Door backend service tag and exact FDID, with Easy Auth enforcing
 authentication. Separate SCM ingress permits only the publisher `/32`;
 SCM/FTP basic authentication stays off.
 
-User sign-in/consent remains human-led. If individual identity consent needs
-administrative provisioning, use `directory.ps1 -Cloud -GrantIdentityConsent`
-only under the corresponding authorization: main/guest `openid profile email`,
-not tenant-wide consent, `User.Read` or tenant-policy changes.
+### Sign-in consent versus user admission
+
+The approved production consent policy is **one organizational consent grant
+for this application**, limited to `openid profile email`. In Graph this is an
+`oauth2PermissionGrant` for the production enterprise application, the Microsoft
+identity/Graph resource, `consentType: AllPrincipals`, `principalId: null` and
+exactly those three scopes. It authorizes sign-in identity claims, not mailbox,
+file or other downstream Graph data access. It changes neither tenant-wide
+user-consent policy nor the application's single-tenant registration.
+
+**Consent is not admission.** The enterprise application still requires user
+assignment. Easy Auth's approved identity list and the backend's approved-user
+list remain independently enforced. The first guest was already admitted at
+all three layers; missing production-app consent caused its admin-approval
+screen. The [020d results](../../planning/020d_results.md) record the subsequent
+authorized consent operation and its actual readback.
+
+Future guests such as Emma still need the authorized invitation/redemption,
+enterprise-app assignment and platform/backend approved-user configuration.
+They should not need a separate application consent grant for the same scopes
+while this organizational grant remains in force. New scopes, revocation or a
+different application require fresh review; do not broaden permissions merely
+to suppress a sign-in prompt.
+
+`directory.ps1 -Cloud -GrantIdentityConsent` now explicitly provisions/verifies
+this organizational identity consent during directory reconciliation, only
+under corresponding authorization. It preserves existing approved-user
+personal grants, rejects unexpected resources/scopes/principals, and does not
+repeat a matching organizational consent write. Without the switch it does not
+grant consent. This is a directory reconciliation command, **not an isolated
+consent-only update**: it also manages the documented registration/trust and
+assignments. The existing production consent rollout instead used only one
+Graph grant creation with protected before/after checks, not a reconciliation
+or application redeployment. Ordinary browser sign-in/testing stays human-led.
 
 Functions publication uses Core Tools `--python --build remote` and leaves
 runtime/app settings to Bicep. It requires the existing `python.exe` on PATH
@@ -355,7 +439,13 @@ existing total retention. No tight ingestion cap is introduced.
 See [table retention](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/data-retention-configure)
 and [AzureDiagnostics creation](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/azurediagnostics).
 
-## Main/guest acceptance and session changes
+## Main/guest acceptance and separately authorized session changes
+
+The original model-disabled checks below describe the 020c protocol; remaining
+uncompleted checks were accepted as limitations at its closeout, not passes or
+an automatic 020d assignment. Model-enabled 020d acceptance is user-led under
+its brief. Shortened sessions, guest-removal tests and a backend restart still
+require separate authorization; they are not prerequisites to model enablement.
 
 Keep eight hours for initial basic functionality. In separate main and
 established-guest browser profiles, sign in, create/list/reopen/refresh fresh
@@ -439,6 +529,6 @@ ownership marker and relationships before explicitly recording them. A matching
 name is not authority to adopt an existing object; ambiguous objects/grants
 stop rather than being replaced. ARM incremental deployment is not rollback
 or property-level merging; normal declarations intentionally restore coherent
-settings and model-disabled state. Never substitute keys/secrets, delete data
+settings and the configured `liveModelsEnabled` state. Never substitute keys/secrets, delete data
 or start a fresh RG to work around a failure. Review actual costs afterward;
 scope and capacity controls are not a precise billing cap.

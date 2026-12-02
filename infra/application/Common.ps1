@@ -17,7 +17,8 @@ function Read-AppConfig([string]$Path) {
     $value = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json -AsHashtable
     Assert-Keys $value @('subscriptionId','tenantId','mainUserId','guestUserIds','resourceGroup','location',
         'staticLocation','namePrefix','hostStorageName','dataStorageName','container','namespace',
-        'publisherIpv4Cidr','sessionMinutes','logRetentionDays','foundryResourceId','foundryEndpoint','modelDeployment','directory') 'config'
+        'publisherIpv4Cidr','sessionMinutes','liveModelsEnabled','logRetentionDays','foundryResourceId','foundryEndpoint','modelDeployment','directory') 'config'
+    if ($value.liveModelsEnabled -isnot [bool]) { throw 'liveModelsEnabled must be a boolean.' }
     foreach ($key in @('subscriptionId','tenantId','mainUserId')) { Assert-Id $value[$key] $key }
     if ($value.guestUserIds -isnot [array]) { throw 'guestUserIds must be an array.' }
     foreach ($id in $value.guestUserIds) { Assert-Id $id 'guestUserIds entry' }
@@ -114,7 +115,7 @@ function Assert-CloudTarget([hashtable]$Config) {
     $account = Invoke-AppAz $Config @('account','show')
     if ($account.id -cne $Config.subscriptionId -or $account.tenantId -cne $Config.tenantId -or
         $account.state -ne 'Enabled') { throw 'Signed-in subscription/tenant differs from configuration.' }
-    Write-Host "Target: $($Config.resourceGroup), subscription $($Config.subscriptionId), tenant $($Config.tenantId). Models DISABLED."
+    Write-Host "Target: $($Config.resourceGroup), subscription $($Config.subscriptionId), tenant $($Config.tenantId). Models: $(if ($Config.liveModelsEnabled) { 'enabled' } else { 'disabled' })."
 }
 
 function Invoke-AppRest([hashtable]$Config, [string]$Method, [string]$Url, $Body = $null, [switch]$Sensitive) {
